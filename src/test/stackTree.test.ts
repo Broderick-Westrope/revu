@@ -105,7 +105,19 @@ suite('stack tree provider', () => {
     await git(repo, ['checkout', '-q', 'b']);
     const { provider } = await setup(repo);
 
-    assert.deepStrictEqual(await outline(provider), ['main', '  a', '    b', '      c', '        d']);
+    assert.deepStrictEqual(await outline(provider), ['main', 'a', 'b', 'c', 'd']);
+  });
+
+  test('nests only where a branch has more than one branch on top', async () => {
+    const repo = await makeRepo();
+    await branchFrom(repo, 'main', 'a');
+    await branchFrom(repo, 'a', 'b');
+    await branchFrom(repo, 'b', 'b2');
+    await branchFrom(repo, 'a', 'c');
+    await git(repo, ['checkout', '-q', 'a']);
+    const { provider } = await setup(repo);
+
+    assert.deepStrictEqual(await outline(provider), ['main', 'a', '  b', '    b2', '  c']);
   });
 
   test('on the trunk only the trunk row shows', async () => {

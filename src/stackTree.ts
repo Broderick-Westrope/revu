@@ -13,6 +13,7 @@ export interface StackNode {
   worktree?: string;
   counts?: { ahead: number; behind: number };
   children: StackNode[];
+  rows?: StackNode[];
 }
 
 export class StackTreeProvider implements vscode.TreeDataProvider<StackNode> {
@@ -31,7 +32,7 @@ export class StackTreeProvider implements vscode.TreeDataProvider<StackNode> {
 
   async getChildren(element?: StackNode): Promise<StackNode[]> {
     if (element) {
-      return element.children;
+      return element.rows ?? [];
     }
     if (this.state.error) {
       this.setMessage?.(`Could not read this branch: ${this.state.error}`);
@@ -63,13 +64,13 @@ export class StackTreeProvider implements vscode.TreeDataProvider<StackNode> {
         );
       })
     );
-    return [root];
+    return linearRows(root);
   }
 
   getTreeItem(element: StackNode): vscode.TreeItem {
     const item = new vscode.TreeItem(
       element.branch,
-      element.children.length > 0
+      (element.rows ?? []).length > 0
         ? vscode.TreeItemCollapsibleState.Expanded
         : vscode.TreeItemCollapsibleState.None
     );
@@ -163,6 +164,28 @@ function buildStackTree(
   };
   addDescendants(parentNode);
   return root;
+}
+
+function linearRows(start: StackNode): StackNode[] {
+  const rows = [start];
+  let last = start;
+  while (last.children.length === 1) {
+    last = last.children[0];
+    rows.push(last);
+  }
+  for (const row of rows) {
+    row.rows = [];
+  }
+  if (last.children.length > 1) {
+    last.rows = last.children.map((head) => {
+      const [first, ...rest] = linearRows(head);
+      if (rest.length > 0) {
+        first.rows = rest;
+      }
+      return first;
+    });
+  }
+  return rows;
 }
 
 function flatten(node: StackNode): StackNode[] {

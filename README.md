@@ -46,7 +46,7 @@ Open a branch's folder and click the Revu icon in the activity bar. There's noth
 
 | View | What it shows |
 | --- | --- |
-| **Stack** | The branch's parents down to the default branch and the branches stacked above it, with PR number and state, commits ahead (↑) and behind (↓) its parent, and "needs rebase" from gh stack. The green dot is the branch in this window; a folder icon means it's checked out in another worktree. |
+| **Stack** | The branch's parents down to the default branch and the branches stacked above it, as a flat list that only nests where a branch has more than one branch on top, with PR number and state, commits ahead (↑) and behind (↓) its parent, and "needs rebase" from gh stack. The green dot is the branch in this window; a folder icon means it's checked out in another worktree. |
 | **Changes** | Files changed against the parent, including uncommitted and untracked files, as a folder tree. The title says which parent won and why, for example `vs feat/port (inferred)`. |
 | **Checkpoint** | Commits since the last one you marked as reviewed, then the reviewed ones below. |
 
