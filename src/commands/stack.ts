@@ -61,11 +61,7 @@ export async function switchToBranchCommand(
       current: stack.current?.branch,
       currentWorktree: realPath(root),
       worktrees: await listWorktrees(root),
-      sameGhStack:
-        stack.current?.inGhStack === true && stack.branches.get(node.branch)?.inGhStack === true,
-      dirty:
-        (await hasTrackedChanges(root)) ||
-        hasUnsavedFiles(root),
+      dirty: (await hasTrackedChanges(root)) || hasUnsavedFiles(root),
     });
     switch (plan.kind) {
       case 'none':
@@ -85,16 +81,6 @@ export async function switchToBranchCommand(
       case 'createWorktree':
         await createWorktree(root, node.branch);
         return;
-      case 'offerWorktree': {
-        const choice = await vscode.window.showWarningMessage(
-          `Revu: this worktree has uncommitted changes or unsaved files, so it won't switch to ${node.branch}.`,
-          'Create Worktree'
-        );
-        if (choice === 'Create Worktree') {
-          await createWorktree(root, node.branch);
-        }
-        return;
-      }
     }
   } catch (err) {
     void vscode.window.showErrorMessage(`Revu: couldn't switch to ${node.branch}: ${errorText(err)}`);

@@ -83,7 +83,7 @@ Diffs start at the merge-base with that parent. If the parent shares no history 
 
 ### Moving between branches
 
-Switch on a Stack row opens the branch's worktree in this window (Open in New Window keeps both). A branch with no worktree gets one from `wtp add`. Layers of the same gh stack, and the default branch when this window is the root worktree, switch in place instead, as long as nothing is uncommitted or unsaved.
+Switch on a Stack row opens the branch's worktree in this window (Open in New Window keeps both). A branch with no worktree gets one from `wtp add`, gh stack layers included, so a switch never moves the files or next commit of an agent working in this one. Only the default branch switches in place, when this window is the root worktree and nothing is uncommitted or unsaved.
 
 Pull Default Branch fetches `origin` and fast-forwards the root worktree when it's on the default branch and clean. Diffs use `origin/<default>` either way, so a root that stays behind doesn't affect them. Merge Parent merges the parent into the branch and leaves any conflicts for VS Code's merge editor. It's hidden on gh stack branches, where restacking is the tool.
 

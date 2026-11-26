@@ -18,14 +18,12 @@ export interface SwitchInput {
   currentWorktree: string;
   worktrees: Worktrees;
   dirty: boolean;
-  sameGhStack: boolean;
 }
 
 export type SwitchPlan =
   | { kind: 'none' }
   | { kind: 'openFolder'; path: string }
   | { kind: 'switch' }
-  | { kind: 'offerWorktree' }
   | { kind: 'createWorktree' }
   | { kind: 'refuseDirty' };
 
@@ -40,10 +38,7 @@ export function planSwitch(input: SwitchInput): SwitchPlan {
   if (input.target === input.trunk && input.worktrees.main === input.currentWorktree) {
     return input.dirty ? { kind: 'refuseDirty' } : { kind: 'switch' };
   }
-  if (!input.sameGhStack) {
-    return { kind: 'createWorktree' };
-  }
-  return input.dirty ? { kind: 'offerWorktree' } : { kind: 'switch' };
+  return { kind: 'createWorktree' };
 }
 
 export type PullResult =
