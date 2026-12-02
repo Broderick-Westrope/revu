@@ -153,7 +153,7 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
     );
     item.resourceUri = vscode.Uri.file(path.join(element.repoRoot, element.file.path));
     item.description = STATUS_LABELS[element.file.status];
-    item.contextValue = 'revu.changesFile';
+    item.contextValue = element.file.status === 'D' ? 'revu.deletedChangesFile' : 'revu.changesFile';
     item.command = {
       command: 'revu.openChangesFile',
       title: 'Open Diff',

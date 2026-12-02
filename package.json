@@ -93,6 +93,11 @@
         "title": "Open Diff"
       },
       {
+        "command": "revu.openChangedFileSource",
+        "title": "Open File",
+        "icon": "$(go-to-file)"
+      },
+      {
         "command": "revu.switchToBranch",
         "title": "Switch",
         "icon": "$(arrow-swap)"
@@ -260,6 +265,16 @@
           "command": "revu.removeCheckpoint",
           "group": "inline",
           "when": "view == revu.checkpointView && viewItem == revu.checkpointCommit"
+        },
+        {
+          "command": "revu.openChangedFileSource",
+          "group": "inline",
+          "when": "view == revu.changesView && viewItem == revu.changesFile"
+        },
+        {
+          "command": "revu.openChangedFileSource",
+          "group": "navigation",
+          "when": "view == revu.changesView && viewItem == revu.changesFile"
         }
       ],
       "editor/title": [
@@ -296,6 +311,10 @@
         },
         {
           "command": "revu.openChangesFile",
+          "when": "false"
+        },
+        {
+          "command": "revu.openChangedFileSource",
           "when": "false"
         },
         {

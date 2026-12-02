@@ -104,6 +104,25 @@ suite('changes tree provider', () => {
     assert.strictEqual(provider.getTreeItem(untracked).description, 'untracked');
   });
 
+  test('offers Open File only for files that still exist in the working tree', async () => {
+    const repo = await makeStack();
+    await commitFile(repo, 'added.txt');
+    await git(repo, ['rm', '-q', 'a.txt']);
+    await git(repo, ['commit', '-m', 'remove a.txt']);
+    const { provider } = await setup(repo);
+
+    const items = new Map<string, vscode.TreeItem>();
+    for (const node of await provider.getChildren()) {
+      if (node.kind === 'file') {
+        items.set(node.file.path, provider.getTreeItem(node));
+      }
+    }
+
+    assert.strictEqual(items.get('added.txt')?.contextValue, 'revu.changesFile');
+    assert.strictEqual(items.get('a.txt')?.description, 'deleted');
+    assert.strictEqual(items.get('a.txt')?.contextValue, 'revu.deletedChangesFile');
+  });
+
   test('checkpoint mode lists only files changed after the checkpoint', async () => {
     const repo = await makeStack();
     const first = await commitFile(repo, 'first.txt');
