@@ -73,6 +73,7 @@ Suggested shortcuts, as a starting point for `keybindings.json`:
 
 ```jsonc
 { "key": "cmd+alt+r c", "command": "revu.changesView.focus" },
+{ "key": "cmd+alt+r w", "command": "revu.switchWorktree" },
 { "key": "cmd+alt+r m", "command": "revu.showSinceCheckpoint", "when": "!revu.checkpointMode" },
 { "key": "cmd+alt+r m", "command": "revu.showAllChanges", "when": "revu.checkpointMode" },
 ```
@@ -118,6 +119,7 @@ It changes your local repo only when you ask: Pull Default Branch fetches and fa
 | Command | What it does |
 | --- | --- |
 | `Revu: Refresh` | Re-read git state and PR data for all three views. |
+| `Revu: Switch Worktree` | Pick another worktree of this repo, most recently committed first, and open it in this window (or a new one with the window button). |
 | `Revu: Pull Default Branch` | Fetch `origin`, then fast-forward the root worktree when it's on the default branch and clean. |
 | `Revu: Merge Parent` | Merge the branch's parent into it. Refuses with uncommitted tracked changes, unsaved files or a merge already in progress, and leaves conflicts for the merge editor. |
 | `Revu: Compare With…` | Pick the branch's parent yourself. |

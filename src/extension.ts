@@ -17,6 +17,7 @@ import {
   openWorkingTreeFileDiff,
 } from './commands/checkpointDiff';
 import { showDiff } from './commands/openDiff';
+import { switchWorktreeCommand } from './commands/switchWorktree';
 import {
   compareWithCommand,
   mergeParentCommand,
@@ -85,6 +86,7 @@ export function activate(context: vscode.ExtensionContext): void {
       'revu.switchToBranch',
       withState((state, node: StackNode) => switchToBranchCommand(state, node))
     ),
+    vscode.commands.registerCommand('revu.switchWorktree', withState(switchWorktreeCommand)),
     vscode.commands.registerCommand('revu.openBranchInNewWindow', openBranchInNewWindowCommand),
     vscode.commands.registerCommand('revu.openPr', openPrCommand),
     vscode.commands.registerCommand(

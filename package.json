@@ -104,6 +104,10 @@
         "icon": "$(arrow-swap)"
       },
       {
+        "command": "revu.switchWorktree",
+        "title": "Revu: Switch Worktree"
+      },
+      {
         "command": "revu.openBranchInNewWindow",
         "title": "Open in New Window",
         "icon": "$(empty-window)"
@@ -286,6 +290,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "revu.switchWorktree",
+          "when": "revu.isGitRepo"
+        },
         {
           "command": "revu.createComment",
           "when": "false"
