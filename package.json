@@ -91,7 +91,7 @@
       },
       {
         "command": "revu.openChangesFile",
-        "title": "Open Diff"
+        "title": "Open Change"
       },
       {
         "command": "revu.openChangedFileSource",

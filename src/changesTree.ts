@@ -1,5 +1,6 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { ChangeDecorationProvider } from './changeDecorations';
 import { ChangedFile } from './git';
 import { ReviewState } from './reviewState';
 import { BranchResolution, ParentSource } from './stack';
@@ -34,6 +35,15 @@ const STATUS_LABELS: Record<ChangedFile['status'], string> = {
   R: 'renamed',
   U: 'untracked',
   X: 'conflict',
+};
+
+const CONTEXT_VALUES: Record<ChangedFile['status'], string> = {
+  A: 'revu.newChangesFile',
+  U: 'revu.newChangesFile',
+  D: 'revu.deletedChangesFile',
+  M: 'revu.changesFile',
+  R: 'revu.changesFile',
+  X: 'revu.changesFile',
 };
 
 export function parentDescription(resolution: BranchResolution): string {
@@ -94,7 +104,8 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
   constructor(
     private readonly state: ReviewState,
     private readonly setMessage?: (message: string | undefined) => void,
-    private readonly setDescription?: (description: string | undefined) => void
+    private readonly setDescription?: (description: string | undefined) => void,
+    private readonly decorations?: ChangeDecorationProvider
   ) {}
 
   refresh(): void {
@@ -105,6 +116,7 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
     if (element) {
       return element.kind === 'folder' ? element.children : [];
     }
+    this.decorations?.clear();
     if (this.state.error) {
       this.setMessage?.(`Could not read this branch: ${this.state.error}`);
       this.setDescription?.(undefined);
@@ -133,6 +145,7 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
       this.setMessage?.(`Could not list changes: ${(err as Error).message}`);
       return [];
     }
+    this.decorations?.setFiles(files, this.state.repoRoot, snapshot.base);
     if (files.length === 0) {
       this.setMessage?.(
         snapshot.checkpointMode ? 'No changes since the checkpoint.' : `No changes against ${current.parent}.`
@@ -153,10 +166,10 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
     );
     item.resourceUri = vscode.Uri.file(path.join(element.repoRoot, element.file.path));
     item.description = STATUS_LABELS[element.file.status];
-    item.contextValue = element.file.status === 'D' ? 'revu.deletedChangesFile' : 'revu.changesFile';
+    item.contextValue = CONTEXT_VALUES[element.file.status];
     item.command = {
       command: 'revu.openChangesFile',
-      title: 'Open Diff',
+      title: 'Open Change',
       arguments: [element],
     };
     return item;
@@ -167,6 +180,8 @@ export function registerChangesTree(
   context: vscode.ExtensionContext,
   state: ReviewState
 ): ChangesTreeProvider {
+  const decorations = new ChangeDecorationProvider();
+  context.subscriptions.push(decorations, vscode.window.registerFileDecorationProvider(decorations));
   let treeView: vscode.TreeView<ChangesNode> | undefined;
   const provider = new ChangesTreeProvider(
     state,
@@ -179,7 +194,8 @@ export function registerChangesTree(
       if (treeView) {
         treeView.description = description;
       }
-    }
+    },
+    decorations
   );
   treeView = vscode.window.createTreeView('revu.changesView', { treeDataProvider: provider });
   context.subscriptions.push(treeView, state.onDidChange(() => provider.refresh()));

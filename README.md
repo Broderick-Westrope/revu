@@ -52,7 +52,7 @@ Open a branch's folder and click the Revu icon in the activity bar. There's noth
 
 A typical pass:
 
-1. In **Changes**, open each file. Diffs open natively with the live file on the right, so you can edit and comment in place.
+1. In **Changes**, open each file. Modified and renamed files open as native diffs with the live file on the right, so you can edit and comment in place. Added files open as the file itself, and deleted files open read-only as they were on the parent; their tabs carry an `A` or `D` badge. Open File on a modified row shows the whole file without the diff.
 2. Comment with the `+` in the gutter. GitHub threads for the branch's own PR render inline, read-only, and you can quote one into a local comment.
 3. In **Checkpoint**, use Mark Safe on the commits you've read. Next time, the milestone button in **Changes** narrows the list to files changed since then.
 4. Run `Revu: Copy All Comments as Markdown` and paste the result into your agent.

@@ -16,7 +16,7 @@ import {
   openCommitFileDiff,
   openWorkingTreeFileDiff,
 } from './commands/checkpointDiff';
-import { showDiff } from './commands/openDiff';
+import { openChangedFile } from './commands/openDiff';
 import { switchWorktreeCommand } from './commands/switchWorktree';
 import {
   compareWithCommand,
@@ -114,7 +114,7 @@ export function activate(context: vscode.ExtensionContext): void {
       withState((state) => state.setCheckpointMode(false))
     ),
     vscode.commands.registerCommand('revu.openChangesFile', (node: ChangesFileNode) =>
-      showDiff(node.file, { repoRoot: node.repoRoot, baseRef: node.baseRef })
+      openChangedFile(node.file, { repoRoot: node.repoRoot, baseRef: node.baseRef })
     ),
     vscode.commands.registerCommand('revu.openChangedFileSource', (node: ChangesFileNode) =>
       vscode.commands.executeCommand(

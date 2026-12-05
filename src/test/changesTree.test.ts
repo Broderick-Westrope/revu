@@ -6,7 +6,8 @@ import * as path from 'path';
 import { markSafe } from '../checkpoint';
 import { ChangesNode, ChangesTreeProvider } from '../changesTree';
 import * as vscode from 'vscode';
-import { showDiff } from '../commands/openDiff';
+import { changeDecorations } from '../changeDecorations';
+import { openChangedFile, showDiff } from '../commands/openDiff';
 import { GitUriQuery } from '../gitContentProvider';
 import { ReviewState } from '../reviewState';
 
@@ -104,9 +105,11 @@ suite('changes tree provider', () => {
     assert.strictEqual(provider.getTreeItem(untracked).description, 'untracked');
   });
 
-  test('offers Open File only for files that still exist in the working tree', async () => {
+  test('offers Open File only for files that open as a diff', async () => {
     const repo = await makeStack();
     await commitFile(repo, 'added.txt');
+    fs.writeFileSync(path.join(repo, 'base.txt'), 'changed\n');
+    await git(repo, ['commit', '-qam', 'change base.txt']);
     await git(repo, ['rm', '-q', 'a.txt']);
     await git(repo, ['commit', '-m', 'remove a.txt']);
     const { provider } = await setup(repo);
@@ -118,7 +121,8 @@ suite('changes tree provider', () => {
       }
     }
 
-    assert.strictEqual(items.get('added.txt')?.contextValue, 'revu.changesFile');
+    assert.strictEqual(items.get('added.txt')?.contextValue, 'revu.newChangesFile');
+    assert.strictEqual(items.get('base.txt')?.contextValue, 'revu.changesFile');
     assert.strictEqual(items.get('a.txt')?.description, 'deleted');
     assert.strictEqual(items.get('a.txt')?.contextValue, 'revu.deletedChangesFile');
   });
@@ -217,6 +221,53 @@ suite('changes tree provider', () => {
     assert.strictEqual(input.modified.fsPath, path.join(repo, 'a.txt'));
     assert.strictEqual((JSON.parse(input.original.query) as GitUriQuery).ref, base);
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  });
+});
+
+suite('opening changed files', () => {
+  teardown(() => vscode.commands.executeCommand('workbench.action.closeAllEditors'));
+
+  test('an added file opens as the file itself with an A badge', async () => {
+    const repo = await makeStack();
+    await commitFile(repo, 'added.txt');
+    const base = (await git(repo, ['rev-parse', 'a'])).trim();
+    const added = { path: 'added.txt', status: 'A' as const };
+
+    await openChangedFile(added, { repoRoot: repo, baseRef: base });
+
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    assert.ok(input instanceof vscode.TabInputText);
+    assert.strictEqual(input.uri.fsPath, path.join(repo, 'added.txt'));
+    const decoration = changeDecorations([added], repo, base).get(input.uri.toString());
+    assert.strictEqual(decoration?.badge, 'A');
+  });
+
+  test('a deleted file opens read-only as it was on the parent with a D badge', async () => {
+    const repo = await makeStack();
+    await git(repo, ['rm', '-q', 'a.txt']);
+    await git(repo, ['commit', '-m', 'remove a.txt']);
+    const base = (await git(repo, ['rev-parse', 'a'])).trim();
+    const deleted = { path: 'a.txt', status: 'D' as const };
+
+    await openChangedFile(deleted, { repoRoot: repo, baseRef: base });
+
+    const editor = vscode.window.activeTextEditor;
+    assert.ok(editor);
+    assert.strictEqual(editor.document.getText(), 'a.txt\n');
+    assert.strictEqual((JSON.parse(editor.document.uri.query) as GitUriQuery).ref, base);
+    const decoration = changeDecorations([deleted], repo, base).get(editor.document.uri.toString());
+    assert.strictEqual(decoration?.badge, 'D');
+  });
+
+  test('a modified file still opens as a diff', async () => {
+    const repo = await makeStack();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'changed\n');
+    await git(repo, ['commit', '-qam', 'change a.txt']);
+    const base = (await git(repo, ['rev-parse', 'a'])).trim();
+
+    await openChangedFile({ path: 'a.txt', status: 'M' }, { repoRoot: repo, baseRef: base });
+
+    assert.ok(vscode.window.tabGroups.activeTabGroup.activeTab?.input instanceof vscode.TabInputTextDiff);
   });
 });
 

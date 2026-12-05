@@ -1,5 +1,6 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { addedFileUri, deletedFileUri } from '../changeDecorations';
 import { ChangedFile } from '../git';
 import { EMPTY_REF, makeGitUri } from '../gitContentProvider';
 
@@ -57,5 +58,31 @@ export async function showDiff(
       );
       break;
     }
+  }
+}
+
+export async function openChangedFile(
+  changed: ChangedFile,
+  base: DiffBase,
+  options?: vscode.TextDocumentShowOptions
+): Promise<void> {
+  switch (changed.status) {
+    case 'A':
+    case 'U':
+      await vscode.commands.executeCommand(
+        'vscode.open',
+        addedFileUri(base.repoRoot, changed),
+        options
+      );
+      return;
+    case 'D':
+      await vscode.commands.executeCommand(
+        'vscode.open',
+        deletedFileUri(base.repoRoot, base.baseRef, changed),
+        options
+      );
+      return;
+    default:
+      await showDiff(changed, base, options);
   }
 }
