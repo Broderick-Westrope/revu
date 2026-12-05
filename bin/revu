@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+usage: revu open [branch | path] [--since-checkpoint | --all]
+
+Opens a worktree in VS Code with Revu's Changes view focused.
+With no target it opens the worktree you're in. A branch without a
+worktree gets one from `wtp add`.
+EOF
+  exit 2
+}
+
+[[ "${1:-}" == "open" ]] || usage
+shift
+
+target=""
+mode=""
+for arg in "$@"; do
+  case "$arg" in
+    --since-checkpoint) mode="checkpoint" ;;
+    --all) mode="all" ;;
+    -h | --help) usage ;;
+    -*) echo "revu: unknown flag $arg" >&2; usage ;;
+    *) [[ -z "$target" ]] || usage; target="$arg" ;;
+  esac
+done
+
+worktree_for_branch() {
+  git worktree list --porcelain | awk -v ref="branch refs/heads/$1" '
+    /^worktree / { path = substr($0, 10) }
+    $0 == ref { print path; exit }
+  '
+}
+
+if [[ -z "$target" ]]; then
+  path="$(git rev-parse --show-toplevel)"
+elif [[ -d "$target" ]]; then
+  path="$(git -C "$target" rev-parse --show-toplevel)"
+else
+  path="$(worktree_for_branch "$target")"
+  if [[ -z "$path" ]]; then
+    wtp add "$target" --stay >&2
+    path="$(wtp cd "$target")"
+  fi
+fi
+
+query="path=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$path")"
+[[ -n "$mode" ]] && query="$query&mode=$mode"
+
+code "$path"
+code --open-url "vscode://broderick-westrope.revu/focus?$query"
+echo "$path"

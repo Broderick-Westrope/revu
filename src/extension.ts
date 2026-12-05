@@ -38,6 +38,7 @@ import { GithubThreadRenderer } from './github/threadRenderer';
 import { disposeLog, logWarning } from './log';
 import { ReviewState } from './reviewState';
 import { StackNode, registerStackTree } from './stackTree';
+import { registerUriHandler } from './uriHandler';
 
 let reviewState: ReviewState | undefined;
 
@@ -140,11 +141,11 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('revu.compareWithWorkingTree', compareWithWorkingTree)
   );
   void vscode.commands.executeCommand('setContext', 'revu.checkpointMode', false);
-  void (async () => {
+  const stateReady = (async (): Promise<ReviewState | undefined> => {
     const folder = vscode.workspace.workspaceFolders?.[0];
     if (!folder) {
       void vscode.commands.executeCommand('setContext', 'revu.isGitRepo', false);
-      return;
+      return undefined;
     }
     let root: string;
     try {
@@ -154,7 +155,7 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     } catch {
       void vscode.commands.executeCommand('setContext', 'revu.isGitRepo', false);
-      return;
+      return undefined;
     }
     void vscode.commands.executeCommand('setContext', 'revu.isGitRepo', true);
     const gitStateEvent = registerGitWatcher(context, root);
@@ -173,8 +174,10 @@ export function activate(context: vscode.ExtensionContext): void {
       state.onDidChange,
       () => state.snapshot?.stack.current?.diffBase
     );
-    await state.refresh({ external: true });
+    void state.refresh({ external: true });
+    return state;
   })();
+  registerUriHandler(context, stateReady);
 }
 
 function registerStackContext(context: vscode.ExtensionContext, state: ReviewState): void {

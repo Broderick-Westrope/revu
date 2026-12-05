@@ -57,6 +57,18 @@ A typical pass:
 3. In **Checkpoint**, use Mark Safe on the commits you've read. Next time, the milestone button in **Changes** narrows the list to files changed since then.
 4. Run `Revu: Copy All Comments as Markdown` and paste the result into your agent.
 
+### Opening a review from the terminal
+
+`bin/revu` opens a worktree in VS Code with the Changes view focused, so you or an agent can jump straight to a review without picking the repo and worktree by hand. Put it on your PATH, for example `ln -s "$PWD/bin/revu" ~/.local/bin/revu`.
+
+```bash
+revu open                          # the worktree you're in
+revu open feat/port                # a branch's worktree, created with wtp if it has none
+revu open ../other-worktree --since-checkpoint
+```
+
+`--since-checkpoint` and `--all` set the Changes view's checkpoint mode. It runs `code`, so `code` must be VS Code's CLI. Under the hood it opens `vscode://broderick-westrope.revu/focus?path=<worktree>&mode=<checkpoint|all>`, which only the window showing that worktree acts on.
+
 Suggested shortcuts, as a starting point for `keybindings.json`:
 
 ```jsonc
