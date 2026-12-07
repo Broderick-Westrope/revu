@@ -103,7 +103,8 @@ suite('open repo', () => {
     const repoTime = new Date('2026-03-01T00:00:00Z');
     const worktreeTime = new Date('2026-04-01T00:00:00Z');
     fs.utimesSync(path.join(repo, '.git', 'logs', 'HEAD'), repoTime, repoTime);
-    fs.utimesSync(path.join(repo, '.git', 'worktrees', 'feat-x', 'logs', 'HEAD'), worktreeTime, worktreeTime);
+    const worktreeLog = path.join(repo, '.git', 'worktrees', 'feat-x', 'logs', 'HEAD');
+    fs.utimesSync(worktreeLog, worktreeTime, worktreeTime);
 
     const choices = await listRepoChoices([dev]);
 
@@ -132,13 +133,21 @@ suite('open repo', () => {
       choice('busier', 60),
     ];
 
-    const ranked = rankRepoChoices(choices, ['/dev/opened-first', '/elsewhere', '/dev/opened-second'], '/dev/current');
+    const recent = ['/dev/opened-first', '/elsewhere', '/dev/opened-second'];
+    const ranked = rankRepoChoices(choices, recent, '/dev/current');
 
     const names: string[] = [];
     for (const rankedChoice of ranked) {
       names.push(rankedChoice.name);
     }
-    assert.deepStrictEqual(names, ['current', 'opened-first', 'opened-second', 'busier', 'busy', 'stale']);
+    assert.deepStrictEqual(names, [
+      'current',
+      'opened-first',
+      'opened-second',
+      'busier',
+      'busy',
+      'stale',
+    ]);
   });
 
   test('reads folders from the recently opened list, newest first', async () => {
