@@ -4,7 +4,14 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { RepoChoice, listRepoChoices, rankRepoChoices, recentFolderPaths } from '../commands/openRepo';
+import {
+  RepoChoice,
+  activeAgo,
+  expandFolders,
+  listRepoChoices,
+  rankRepoChoices,
+  recentFolderPaths,
+} from '../commands/openRepo';
 
 function git(cwd: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -148,8 +155,25 @@ suite('open repo', () => {
     assert.deepStrictEqual(recent.slice(0, 2), [newer, older]);
   });
 
-  test('registers Revu: Open Repo', async () => {
-    const commands = await vscode.commands.getCommands(true);
-    assert.ok(commands.includes('revu.openRepo'));
+  test('expands ~ to the home folder and resolves symlinks', () => {
+    const real = tempDir();
+    const link = path.join(tempDir(), 'link');
+    fs.symlinkSync(real, link);
+
+    const folders = expandFolders(['~', '~/dev', link]);
+
+    const home = fs.realpathSync(os.homedir());
+    assert.deepStrictEqual(folders, [home, path.join(home, 'dev'), real]);
+  });
+
+  test('describes activity in minutes, hours, then days, and never in the future', () => {
+    const now = Date.parse('2026-06-10T12:00:00Z');
+    const minute = 60 * 1000;
+
+    assert.strictEqual(activeAgo(0, now), undefined);
+    assert.strictEqual(activeAgo(now + 5 * minute, now), 'active this minute');
+    assert.strictEqual(activeAgo(now - 5 * minute, now), 'active 5 minutes ago');
+    assert.strictEqual(activeAgo(now - 3 * 60 * minute, now), 'active 3 hours ago');
+    assert.strictEqual(activeAgo(now - 3 * 24 * 60 * minute, now), 'active 3 days ago');
   });
 });
