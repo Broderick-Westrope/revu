@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { Worktrees, listWorktrees, realPath } from '../git';
-import { logWarning } from '../log';
+import { logWarning, logWarningOnce } from '../log';
 import { newWindowButton, openWorktree } from './switchWorktree';
 
 export interface RepoChoice {
@@ -91,7 +91,9 @@ async function repoWithWorktrees(repo: string, name: string): Promise<RepoChoice
   let worktrees: Worktrees;
   try {
     worktrees = await listWorktrees(repo);
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logWarningOnce(`Open Repo can't list worktrees of ${repo}: ${message}`);
     return choices;
   }
   for (const [branch, worktree] of worktrees.byBranch) {
@@ -163,7 +165,9 @@ export async function recentFolderPaths(): Promise<string[]> {
   let recent: RecentlyOpened | undefined;
   try {
     recent = await vscode.commands.executeCommand<RecentlyOpened>('_workbench.getRecentlyOpened');
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logWarningOnce(`Open Repo can't read recently opened folders: ${message}`);
     return [];
   }
 
@@ -277,16 +281,7 @@ export async function openRepoCommand(): Promise<void> {
   });
   picker.show();
 
-  let choices: RepoChoice[];
-  let recent: string[];
-  try {
-    [choices, recent] = await Promise.all([listRepoChoices(folders), recentFolderPaths()]);
-  } catch (err) {
-    picker.hide();
-    const message = err instanceof Error ? err.message : String(err);
-    void vscode.window.showErrorMessage(`Revu: couldn't list repos: ${message}`);
-    return;
-  }
+  const [choices, recent] = await Promise.all([listRepoChoices(folders), recentFolderPaths()]);
   if (hidden) {
     return;
   }
