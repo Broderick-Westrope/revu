@@ -108,6 +108,10 @@
         "title": "Revu: Switch Worktree"
       },
       {
+        "command": "revu.openRepo",
+        "title": "Revu: Open Repo"
+      },
+      {
         "command": "revu.openBranchInNewWindow",
         "title": "Open in New Window",
         "icon": "$(empty-window)"
@@ -377,6 +381,21 @@
           "when": "commentThread == revuLocal"
         }
       ]
+    },
+    "configuration": {
+      "title": "Revu",
+      "properties": {
+        "revu.repoFolders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "~/dev"
+          ],
+          "markdownDescription": "Folders `Revu: Open Repo` searches for git repos, up to three levels deep. Each repo's linked worktrees are listed with it, wherever they live. `~` expands to your home folder."
+        }
+      }
     }
   },
   "scripts": {

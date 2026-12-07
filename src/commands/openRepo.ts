@@ -1,6 +1,9 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
-import { listWorktrees } from '../git';
+import * as vscode from 'vscode';
+import { listWorktrees, realPath } from '../git';
+import { newWindowButton, openWorktree } from './switchWorktree';
 
 export interface RepoChoice {
   name: string;
@@ -143,4 +146,128 @@ export function rankRepoChoices(
   const ranked = [...choices];
   ranked.sort((a, b) => rank(a) - rank(b) || b.lastActive - a.lastActive);
   return ranked;
+}
+
+interface RecentlyOpened {
+  workspaces?: { folderUri?: vscode.Uri }[];
+}
+
+export async function recentFolderPaths(): Promise<string[]> {
+  let recent: RecentlyOpened | undefined;
+  try {
+    recent = await vscode.commands.executeCommand<RecentlyOpened>('_workbench.getRecentlyOpened');
+  } catch {
+    return [];
+  }
+
+  const paths: string[] = [];
+  for (const workspace of recent?.workspaces ?? []) {
+    if (workspace.folderUri?.scheme === 'file') {
+      paths.push(workspace.folderUri.fsPath);
+    }
+  }
+  return paths;
+}
+
+function configuredFolders(): string[] {
+  const folders = vscode.workspace.getConfiguration('revu').get<string[]>('repoFolders', []);
+  const expanded: string[] = [];
+  for (const folder of folders) {
+    if (folder === '~' || folder.startsWith('~/')) {
+      expanded.push(path.join(os.homedir(), folder.slice(1)));
+    } else {
+      expanded.push(folder);
+    }
+  }
+  return expanded;
+}
+
+const timeFormat = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+
+function activeAgo(lastActive: number, now: number): string | undefined {
+  if (lastActive === 0) {
+    return undefined;
+  }
+  const minutes = Math.round((now - lastActive) / 60000);
+  if (minutes < 60) {
+    return `active ${timeFormat.format(-minutes, 'minute')}`;
+  }
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) {
+    return `active ${timeFormat.format(-hours, 'hour')}`;
+  }
+  return `active ${timeFormat.format(-Math.round(hours / 24), 'day')}`;
+}
+
+interface RepoItem extends vscode.QuickPickItem {
+  choice: RepoChoice;
+}
+
+function toItem(choice: RepoChoice, currentPath: string | undefined, now: number): RepoItem {
+  const current = choice.path === currentPath;
+  const icon = choice.worktree ? '$(git-branch)' : '$(repo)';
+  const label = choice.worktree ? `${icon} ${choice.name} · ${choice.branch}` : `${icon} ${choice.name}`;
+  const notes: string[] = [];
+  if (!choice.worktree && choice.branch) {
+    notes.push(choice.branch);
+  }
+  if (current) {
+    notes.push('this window');
+  }
+  return {
+    label,
+    description: notes.join(' · '),
+    detail: activeAgo(choice.lastActive, now),
+    buttons: current ? [] : [newWindowButton],
+    choice,
+  };
+}
+
+export async function openRepoCommand(): Promise<void> {
+  const folders = configuredFolders();
+  if (folders.length === 0) {
+    void vscode.window.showInformationMessage('Revu: set revu.repoFolders to the folders that hold your repos.');
+    return;
+  }
+
+  const picker = vscode.window.createQuickPick<RepoItem>();
+  picker.title = 'Revu: Open Repo';
+  picker.placeholder = 'Pick a repo or worktree to open in this window';
+  picker.matchOnDescription = true;
+  picker.busy = true;
+  picker.show();
+
+  const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+  const currentPath = workspaceFolder ? realPath(workspaceFolder.uri.fsPath) : undefined;
+  const [choices, recent] = await Promise.all([listRepoChoices(folders), recentFolderPaths()]);
+  const recentReal: string[] = [];
+  for (const recentPath of recent) {
+    recentReal.push(realPath(recentPath));
+  }
+  const now = Date.now();
+  const items: RepoItem[] = [];
+  for (const choice of rankRepoChoices(choices, recentReal, currentPath)) {
+    items.push(toItem(choice, currentPath, now));
+  }
+  picker.items = items;
+  picker.activeItems = items.filter((item) => item.choice.path !== currentPath).slice(0, 1);
+  picker.busy = false;
+
+  await new Promise<void>((resolve) => {
+    picker.onDidAccept(() => {
+      const choice = picker.selectedItems[0]?.choice;
+      picker.hide();
+      if (choice && choice.path !== currentPath) {
+        void openWorktree(choice.path, false);
+      }
+    });
+    picker.onDidTriggerItemButton((event) => {
+      picker.hide();
+      void openWorktree(event.item.choice.path, true);
+    });
+    picker.onDidHide(() => {
+      picker.dispose();
+      resolve();
+    });
+  });
 }

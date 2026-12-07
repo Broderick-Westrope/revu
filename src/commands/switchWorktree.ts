@@ -63,7 +63,7 @@ interface WorktreeItem extends vscode.QuickPickItem {
   choice: WorktreeChoice;
 }
 
-const newWindowButton: vscode.QuickInputButton = {
+export const newWindowButton: vscode.QuickInputButton = {
   iconPath: new vscode.ThemeIcon('empty-window'),
   tooltip: 'Open in New Window',
 };
@@ -89,7 +89,7 @@ function toItem(choice: WorktreeChoice, mainWorktree: string): WorktreeItem {
   };
 }
 
-function openWorktree(folder: string, forceNewWindow: boolean): Thenable<unknown> {
+export function openWorktree(folder: string, forceNewWindow: boolean): Thenable<unknown> {
   return vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(folder), {
     forceNewWindow,
   });
