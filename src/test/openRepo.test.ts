@@ -3,7 +3,7 @@ import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { listRepoChoices } from '../commands/openRepo';
+import { RepoChoice, listRepoChoices, rankRepoChoices } from '../commands/openRepo';
 
 function git(cwd: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -81,5 +81,52 @@ suite('open repo', () => {
       `orders feat/x true ${worktree}`,
       `orders main false ${repo}`,
     ]);
+  });
+
+  test('dates each checkout by its last HEAD reflog write', async () => {
+    const dev = tempDir();
+    const repo = path.join(dev, 'orders');
+    await makeRepo(repo);
+    const worktree = path.join(tempDir(), 'feat-x');
+    await git(repo, ['worktree', 'add', '-b', 'feat/x', worktree]);
+    const repoTime = new Date('2026-03-01T00:00:00Z');
+    const worktreeTime = new Date('2026-04-01T00:00:00Z');
+    fs.utimesSync(path.join(repo, '.git', 'logs', 'HEAD'), repoTime, repoTime);
+    fs.utimesSync(path.join(repo, '.git', 'worktrees', 'feat-x', 'logs', 'HEAD'), worktreeTime, worktreeTime);
+
+    const choices = await listRepoChoices([dev]);
+
+    const byPath = new Map<string, number>();
+    for (const choice of choices) {
+      byPath.set(choice.path, choice.lastActive);
+    }
+    assert.strictEqual(byPath.get(repo), repoTime.getTime());
+    assert.strictEqual(byPath.get(worktree), worktreeTime.getTime());
+  });
+
+  test('ranks this window first, then recently opened, then most recently active', () => {
+    const choice = (name: string, lastActive: number): RepoChoice => ({
+      name,
+      path: `/dev/${name}`,
+      branch: 'main',
+      worktree: false,
+      lastActive,
+    });
+    const choices = [
+      choice('stale', 1),
+      choice('busy', 50),
+      choice('opened-second', 2),
+      choice('current', 3),
+      choice('opened-first', 4),
+      choice('busier', 60),
+    ];
+
+    const ranked = rankRepoChoices(choices, ['/dev/opened-first', '/elsewhere', '/dev/opened-second'], '/dev/current');
+
+    const names: string[] = [];
+    for (const rankedChoice of ranked) {
+      names.push(rankedChoice.name);
+    }
+    assert.deepStrictEqual(names, ['current', 'opened-first', 'opened-second', 'busier', 'busy', 'stale']);
   });
 });
