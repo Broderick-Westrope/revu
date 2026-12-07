@@ -77,6 +77,8 @@ suite('open repo', () => {
     await makeRepo(repo);
     const worktree = path.join(elsewhere, 'feat-x');
     await git(repo, ['worktree', 'add', '-b', 'feat/x', worktree]);
+    const insideWorktree = path.join(dev, 'orders-wt');
+    await git(repo, ['worktree', 'add', '-b', 'feat/y', insideWorktree]);
 
     const choices = await listRepoChoices([dev]);
 
@@ -87,6 +89,7 @@ suite('open repo', () => {
     found.sort();
     assert.deepStrictEqual(found, [
       `orders feat/x true ${worktree}`,
+      `orders feat/y true ${insideWorktree}`,
       `orders main false ${repo}`,
     ]);
   });
@@ -155,12 +158,12 @@ suite('open repo', () => {
     assert.deepStrictEqual(recent.slice(0, 2), [newer, older]);
   });
 
-  test('expands ~ to the home folder and resolves symlinks', () => {
+  test('expands ~ to the home folder, resolves symlinks and skips blank entries', () => {
     const real = tempDir();
     const link = path.join(tempDir(), 'link');
     fs.symlinkSync(real, link);
 
-    const folders = expandFolders(['~', '~/revu-no-such-folder', link]);
+    const folders = expandFolders(['~', '', '  ', '~/revu-no-such-folder', link]);
 
     const home = fs.realpathSync(os.homedir());
     assert.deepStrictEqual(folders, [home, path.join(home, 'revu-no-such-folder'), real]);

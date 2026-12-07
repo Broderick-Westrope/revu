@@ -183,6 +183,9 @@ export async function recentFolderPaths(): Promise<string[]> {
 export function expandFolders(folders: string[]): string[] {
   const expanded: string[] = [];
   for (const folder of folders) {
+    if (folder.trim() === '') {
+      continue;
+    }
     if (folder === '~' || folder.startsWith('~/')) {
       expanded.push(realPath(path.join(os.homedir(), folder.slice(1))));
     } else {
