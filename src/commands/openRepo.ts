@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { Worktrees, listWorktrees, realPath } from '../git';
-import { logWarning, logWarningOnce } from '../log';
+import { logWarningOnce } from '../log';
 import { newWindowButton, openWorktree } from './switchWorktree';
 
 export interface RepoChoice {
@@ -16,7 +16,12 @@ export interface RepoChoice {
 
 const MAX_DEPTH = 3;
 
-async function findRepos(folder: string, dir: string, depth: number, found: Map<string, string>): Promise<void> {
+async function findRepos(
+  folder: string,
+  dir: string,
+  depth: number,
+  found: Map<string, string>
+): Promise<void> {
   let entries: fs.Dirent[];
   try {
     entries = await fs.promises.readdir(dir, { withFileTypes: true });
@@ -76,13 +81,22 @@ function worktreeGitDir(worktree: string): string | undefined {
     return undefined;
   }
   const prefix = 'gitdir: ';
-  return pointer.startsWith(prefix) ? path.resolve(worktree, pointer.slice(prefix.length)) : undefined;
+  if (!pointer.startsWith(prefix)) {
+    return undefined;
+  }
+  return path.resolve(worktree, pointer.slice(prefix.length));
 }
 
 async function repoWithWorktrees(repo: string, name: string): Promise<RepoChoice[]> {
   const gitDir = path.join(repo, '.git');
   const choices: RepoChoice[] = [
-    { name, path: repo, branch: headBranch(gitDir), worktree: false, lastActive: headMovedAt(gitDir) },
+    {
+      name,
+      path: repo,
+      branch: headBranch(gitDir),
+      worktree: false,
+      lastActive: headMovedAt(gitDir),
+    },
   ];
   if (!fs.existsSync(path.join(gitDir, 'worktrees'))) {
     return choices;
@@ -219,7 +233,10 @@ interface RepoItem extends vscode.QuickPickItem {
 function toItem(choice: RepoChoice, currentPath: string | undefined, now: number): RepoItem {
   const current = choice.path === currentPath;
   const icon = choice.worktree ? '$(git-branch)' : '$(repo)';
-  const label = choice.worktree ? `${icon} ${choice.name} · ${choice.branch}` : `${icon} ${choice.name}`;
+  let label = `${icon} ${choice.name}`;
+  if (choice.worktree) {
+    label += ` · ${choice.branch}`;
+  }
   const notes: string[] = [];
   if (!choice.worktree && choice.branch) {
     notes.push(choice.branch);
@@ -240,7 +257,9 @@ export async function openRepoCommand(): Promise<void> {
   const setting = vscode.workspace.getConfiguration('revu').get<string[]>('repoFolders', []);
   const folders = expandFolders(setting);
   if (folders.length === 0) {
-    void vscode.window.showInformationMessage('Revu: set revu.repoFolders to the folders that hold your repos.');
+    void vscode.window.showInformationMessage(
+      'Revu: set revu.repoFolders to the folders that hold your repos.'
+    );
     return;
   }
 
@@ -255,7 +274,7 @@ export async function openRepoCommand(): Promise<void> {
     picker.sortByLabel = false;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    logWarning(`Open Repo can't keep its order while typing: ${message}`);
+    logWarningOnce(`Open Repo can't keep its order while typing: ${message}`);
   }
   picker.matchOnDescription = false;
   picker.busy = true;
@@ -291,15 +310,18 @@ export async function openRepoCommand(): Promise<void> {
   if (choices.length === 0) {
     picker.placeholder = `No git repos under ${folders.join(', ')}. Set revu.repoFolders.`;
   }
+
   const recentReal: string[] = [];
   for (const recentPath of recent) {
     recentReal.push(realPath(recentPath));
   }
+
   const now = Date.now();
   const items: RepoItem[] = [];
   for (const choice of rankRepoChoices(choices, recentReal, currentPath)) {
     items.push(toItem(choice, currentPath, now));
   }
+
   picker.items = items;
   if (picker.value === '') {
     picker.activeItems = items.filter((item) => item.choice.path !== currentPath).slice(0, 1);
