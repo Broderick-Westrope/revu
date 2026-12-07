@@ -57,7 +57,7 @@ function headBranch(gitDir: string): string | undefined {
   return head.startsWith(prefix) ? head.slice(prefix.length) : undefined;
 }
 
-function lastActive(gitDir: string): number {
+function headMovedAt(gitDir: string): number {
   for (const file of ['logs/HEAD', 'HEAD']) {
     try {
       return fs.statSync(path.join(gitDir, file)).mtimeMs;
@@ -82,7 +82,7 @@ function worktreeGitDir(worktree: string): string | undefined {
 async function repoWithWorktrees(repo: string, name: string): Promise<RepoChoice[]> {
   const gitDir = path.join(repo, '.git');
   const choices: RepoChoice[] = [
-    { name, path: repo, branch: headBranch(gitDir), worktree: false, lastActive: lastActive(gitDir) },
+    { name, path: repo, branch: headBranch(gitDir), worktree: false, lastActive: headMovedAt(gitDir) },
   ];
   if (!fs.existsSync(path.join(gitDir, 'worktrees'))) {
     return choices;
@@ -104,7 +104,7 @@ async function repoWithWorktrees(repo: string, name: string): Promise<RepoChoice
       path: worktree,
       branch,
       worktree: true,
-      lastActive: worktreeDir ? lastActive(worktreeDir) : 0,
+      lastActive: worktreeDir ? headMovedAt(worktreeDir) : 0,
     });
   }
   return choices;
@@ -145,7 +145,13 @@ export function rankRepoChoices(
     return recentRank.get(choice.path) ?? recentRank.size;
   };
   const ranked = [...choices];
-  ranked.sort((a, b) => rank(a) - rank(b) || b.lastActive - a.lastActive);
+  ranked.sort((a, b) => {
+    const byRank = rank(a) - rank(b);
+    if (byRank !== 0) {
+      return byRank;
+    }
+    return b.lastActive - a.lastActive;
+  });
   return ranked;
 }
 
@@ -224,7 +230,8 @@ function toItem(choice: RepoChoice, currentPath: string | undefined, now: number
 }
 
 export async function openRepoCommand(): Promise<void> {
-  const folders = expandFolders(vscode.workspace.getConfiguration('revu').get<string[]>('repoFolders', []));
+  const setting = vscode.workspace.getConfiguration('revu').get<string[]>('repoFolders', []);
+  const folders = expandFolders(setting);
   if (folders.length === 0) {
     void vscode.window.showInformationMessage('Revu: set revu.repoFolders to the folders that hold your repos.');
     return;
