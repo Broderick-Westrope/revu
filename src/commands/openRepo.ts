@@ -174,9 +174,9 @@ function configuredFolders(): string[] {
   const expanded: string[] = [];
   for (const folder of folders) {
     if (folder === '~' || folder.startsWith('~/')) {
-      expanded.push(path.join(os.homedir(), folder.slice(1)));
+      expanded.push(realPath(path.join(os.homedir(), folder.slice(1))));
     } else {
-      expanded.push(folder);
+      expanded.push(realPath(folder));
     }
   }
   return expanded;
@@ -230,30 +230,19 @@ export async function openRepoCommand(): Promise<void> {
     return;
   }
 
-  const picker = vscode.window.createQuickPick<RepoItem>();
-  picker.title = 'Revu: Open Repo';
-  picker.placeholder = 'Pick a repo or worktree to open in this window';
-  picker.matchOnDescription = true;
-  picker.busy = true;
-  picker.show();
-
   const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
   const currentPath = workspaceFolder ? realPath(workspaceFolder.uri.fsPath) : undefined;
-  const [choices, recent] = await Promise.all([listRepoChoices(folders), recentFolderPaths()]);
-  const recentReal: string[] = [];
-  for (const recentPath of recent) {
-    recentReal.push(realPath(recentPath));
-  }
-  const now = Date.now();
-  const items: RepoItem[] = [];
-  for (const choice of rankRepoChoices(choices, recentReal, currentPath)) {
-    items.push(toItem(choice, currentPath, now));
-  }
-  picker.items = items;
-  picker.activeItems = items.filter((item) => item.choice.path !== currentPath).slice(0, 1);
-  picker.busy = false;
+  const picker = vscode.window.createQuickPick<RepoItem>() as vscode.QuickPick<RepoItem> & {
+    sortByLabel: boolean;
+  };
+  picker.title = 'Revu: Open Repo';
+  picker.placeholder = 'Pick a repo or worktree to open in this window';
+  picker.sortByLabel = false;
+  picker.matchOnDescription = false;
+  picker.busy = true;
 
-  await new Promise<void>((resolve) => {
+  let hidden = false;
+  const done = new Promise<void>((resolve) => {
     picker.onDidAccept(() => {
       const choice = picker.selectedItems[0]?.choice;
       picker.hide();
@@ -266,8 +255,31 @@ export async function openRepoCommand(): Promise<void> {
       void openWorktree(event.item.choice.path, true);
     });
     picker.onDidHide(() => {
+      hidden = true;
       picker.dispose();
       resolve();
     });
   });
+  picker.show();
+
+  const [choices, recent] = await Promise.all([listRepoChoices(folders), recentFolderPaths()]);
+  if (hidden) {
+    return;
+  }
+  const recentReal: string[] = [];
+  for (const recentPath of recent) {
+    recentReal.push(realPath(recentPath));
+  }
+  const now = Date.now();
+  const items: RepoItem[] = [];
+  for (const choice of rankRepoChoices(choices, recentReal, currentPath)) {
+    items.push(toItem(choice, currentPath, now));
+  }
+  picker.items = items;
+  if (picker.value === '') {
+    picker.activeItems = items.filter((item) => item.choice.path !== currentPath).slice(0, 1);
+  }
+  picker.busy = false;
+
+  await done;
 }
