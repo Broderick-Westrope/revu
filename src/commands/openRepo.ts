@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { Worktrees, listWorktrees, realPath } from '../git';
+import { logWarning } from '../log';
 import { newWindowButton, openWorktree } from './switchWorktree';
 
 export interface RepoChoice {
@@ -237,7 +238,11 @@ export async function openRepoCommand(): Promise<void> {
   };
   picker.title = 'Revu: Open Repo';
   picker.placeholder = 'Pick a repo or worktree to open in this window';
-  picker.sortByLabel = false;
+  try {
+    picker.sortByLabel = false;
+  } catch (err) {
+    logWarning(`Open Repo can't keep its order while typing: ${(err as Error).message}`);
+  }
   picker.matchOnDescription = false;
   picker.busy = true;
 
