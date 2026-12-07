@@ -160,10 +160,10 @@ suite('open repo', () => {
     const link = path.join(tempDir(), 'link');
     fs.symlinkSync(real, link);
 
-    const folders = expandFolders(['~', '~/dev', link]);
+    const folders = expandFolders(['~', '~/revu-no-such-folder', link]);
 
     const home = fs.realpathSync(os.homedir());
-    assert.deepStrictEqual(folders, [home, path.join(home, 'dev'), real]);
+    assert.deepStrictEqual(folders, [home, path.join(home, 'revu-no-such-folder'), real]);
   });
 
   test('describes activity in minutes, hours, then days, and never in the future', () => {

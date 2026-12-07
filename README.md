@@ -121,7 +121,7 @@ It changes your local repo only when you ask: Pull Default Branch fetches and fa
 | --- | --- |
 | `Revu: Refresh` | Re-read git state and PR data for all three views. |
 | `Revu: Switch Worktree` | Pick another worktree of this repo, most recently committed first, and open it in this window (or a new one with the window button). |
-| `Revu: Open Repo` | Pick any git repo under `revu.repoFolders` (default `~/dev`) or one of its worktrees, and open it in this window (or a new one with the window button). Works from an empty window. Lists recently opened folders first, then the rest by their last checkout, commit or pull. Bind it to `ctrl+r` (see the suggested shortcuts) and it stands in for Open Recent when most of what you reopen lives in those folders; Open Recent still lists files and other folders. |
+| `Revu: Open Repo` | Pick any git repo under `revu.repoFolders` (default `~/dev`) or one of its worktrees, and open it in this window (or a new one with the window button). Works from an empty window. Lists this window first, then recently opened folders, then the rest by their last checkout, commit or pull. Bind it to `ctrl+r` (see the suggested shortcuts) and it stands in for Open Recent when most of what you reopen lives in those folders; Open Recent still lists files and other folders. |
 | `Revu: Pull Default Branch` | Fetch `origin`, then fast-forward the root worktree when it's on the default branch and clean. |
 | `Revu: Merge Parent` | Merge the branch's parent into it. Refuses with uncommitted tracked changes, unsaved files or a merge already in progress, and leaves conflicts for the merge editor. |
 | `Revu: Compare With…` | Pick the branch's parent yourself. |
