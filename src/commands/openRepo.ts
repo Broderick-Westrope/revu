@@ -257,8 +257,11 @@ export async function openRepoCommand(): Promise<void> {
   const done = new Promise<void>((resolve) => {
     picker.onDidAccept(() => {
       const choice = picker.selectedItems[0]?.choice;
+      if (!choice) {
+        return;
+      }
       picker.hide();
-      if (choice && choice.path !== currentPath) {
+      if (choice.path !== currentPath) {
         void openWorktree(choice.path, false);
       }
     });
