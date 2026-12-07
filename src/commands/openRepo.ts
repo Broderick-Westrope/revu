@@ -240,7 +240,8 @@ export async function openRepoCommand(): Promise<void> {
   try {
     picker.sortByLabel = false;
   } catch (err) {
-    logWarning(`Open Repo can't keep its order while typing: ${(err as Error).message}`);
+    const message = err instanceof Error ? err.message : String(err);
+    logWarning(`Open Repo can't keep its order while typing: ${message}`);
   }
   picker.matchOnDescription = false;
   picker.busy = true;
@@ -266,9 +267,21 @@ export async function openRepoCommand(): Promise<void> {
   });
   picker.show();
 
-  const [choices, recent] = await Promise.all([listRepoChoices(folders), recentFolderPaths()]);
+  let choices: RepoChoice[];
+  let recent: string[];
+  try {
+    [choices, recent] = await Promise.all([listRepoChoices(folders), recentFolderPaths()]);
+  } catch (err) {
+    picker.hide();
+    const message = err instanceof Error ? err.message : String(err);
+    void vscode.window.showErrorMessage(`Revu: couldn't list repos: ${message}`);
+    return;
+  }
   if (hidden) {
     return;
+  }
+  if (choices.length === 0) {
+    picker.placeholder = `No git repos under ${folders.join(', ')}. Set revu.repoFolders.`;
   }
   const recentReal: string[] = [];
   for (const recentPath of recent) {
