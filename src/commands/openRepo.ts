@@ -170,8 +170,7 @@ export async function recentFolderPaths(): Promise<string[]> {
   return paths;
 }
 
-function configuredFolders(): string[] {
-  const folders = vscode.workspace.getConfiguration('revu').get<string[]>('repoFolders', []);
+export function expandFolders(folders: string[]): string[] {
   const expanded: string[] = [];
   for (const folder of folders) {
     if (folder === '~' || folder.startsWith('~/')) {
@@ -185,11 +184,11 @@ function configuredFolders(): string[] {
 
 const timeFormat = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
-function activeAgo(lastActive: number, now: number): string | undefined {
+export function activeAgo(lastActive: number, now: number): string | undefined {
   if (lastActive === 0) {
     return undefined;
   }
-  const minutes = Math.round((now - lastActive) / 60000);
+  const minutes = Math.round(Math.max(0, now - lastActive) / 60000);
   if (minutes < 60) {
     return `active ${timeFormat.format(-minutes, 'minute')}`;
   }
@@ -225,7 +224,7 @@ function toItem(choice: RepoChoice, currentPath: string | undefined, now: number
 }
 
 export async function openRepoCommand(): Promise<void> {
-  const folders = configuredFolders();
+  const folders = expandFolders(vscode.workspace.getConfiguration('revu').get<string[]>('repoFolders', []));
   if (folders.length === 0) {
     void vscode.window.showInformationMessage('Revu: set revu.repoFolders to the folders that hold your repos.');
     return;
