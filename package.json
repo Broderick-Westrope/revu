@@ -393,7 +393,7 @@
           "default": [
             "~/dev"
           ],
-          "markdownDescription": "Folders `Revu: Open Repo` searches for git repos, up to three levels deep. Each repo's linked worktrees are listed with it, wherever they live. `~` expands to your home folder."
+          "markdownDescription": "Absolute folders `Revu: Open Repo` searches for git repos, up to three levels deep; `~` expands to your home folder. Symlinked folders inside them aren't followed. Each repo's linked worktrees are listed with it, wherever they live, except worktrees on a detached HEAD."
         }
       }
     }
