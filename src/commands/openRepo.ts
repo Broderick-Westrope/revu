@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { listWorktrees, realPath } from '../git';
+import { Worktrees, listWorktrees, realPath } from '../git';
 import { newWindowButton, openWorktree } from './switchWorktree';
 
 export interface RepoChoice {
@@ -87,7 +87,7 @@ async function repoWithWorktrees(repo: string, name: string): Promise<RepoChoice
     return choices;
   }
 
-  let worktrees;
+  let worktrees: Worktrees;
   try {
     worktrees = await listWorktrees(repo);
   } catch {
