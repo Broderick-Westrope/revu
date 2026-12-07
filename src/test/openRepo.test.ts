@@ -3,7 +3,8 @@ import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { RepoChoice, listRepoChoices, rankRepoChoices } from '../commands/openRepo';
+import * as vscode from 'vscode';
+import { RepoChoice, listRepoChoices, rankRepoChoices, recentFolderPaths } from '../commands/openRepo';
 
 function git(cwd: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -128,5 +129,27 @@ suite('open repo', () => {
       names.push(rankedChoice.name);
     }
     assert.deepStrictEqual(names, ['current', 'opened-first', 'opened-second', 'busier', 'busy', 'stale']);
+  });
+
+  test('reads folders from the recently opened list, newest first', async () => {
+    const older = tempDir();
+    const newer = tempDir();
+    await vscode.commands.executeCommand('_workbench.addToRecentlyOpened', {
+      uri: vscode.Uri.file(older),
+      type: 'folder',
+    });
+    await vscode.commands.executeCommand('_workbench.addToRecentlyOpened', {
+      uri: vscode.Uri.file(newer),
+      type: 'folder',
+    });
+
+    const recent = await recentFolderPaths();
+
+    assert.deepStrictEqual(recent.slice(0, 2), [newer, older]);
+  });
+
+  test('registers Revu: Open Repo', async () => {
+    const commands = await vscode.commands.getCommands(true);
+    assert.ok(commands.includes('revu.openRepo'));
   });
 });
