@@ -53,10 +53,32 @@ function headBranch(gitDir: string): string | undefined {
   return head.startsWith(prefix) ? head.slice(prefix.length) : undefined;
 }
 
+function lastActive(gitDir: string): number {
+  for (const file of ['logs/HEAD', 'HEAD']) {
+    try {
+      return fs.statSync(path.join(gitDir, file)).mtimeMs;
+    } catch {
+      continue;
+    }
+  }
+  return 0;
+}
+
+function worktreeGitDir(worktree: string): string | undefined {
+  let pointer: string;
+  try {
+    pointer = fs.readFileSync(path.join(worktree, '.git'), 'utf8').trim();
+  } catch {
+    return undefined;
+  }
+  const prefix = 'gitdir: ';
+  return pointer.startsWith(prefix) ? path.resolve(worktree, pointer.slice(prefix.length)) : undefined;
+}
+
 async function repoWithWorktrees(repo: string, name: string): Promise<RepoChoice[]> {
   const gitDir = path.join(repo, '.git');
   const choices: RepoChoice[] = [
-    { name, path: repo, branch: headBranch(gitDir), worktree: false, lastActive: 0 },
+    { name, path: repo, branch: headBranch(gitDir), worktree: false, lastActive: lastActive(gitDir) },
   ];
   if (!fs.existsSync(path.join(gitDir, 'worktrees'))) {
     return choices;
@@ -72,7 +94,14 @@ async function repoWithWorktrees(repo: string, name: string): Promise<RepoChoice
     if (worktree === worktrees.main) {
       continue;
     }
-    choices.push({ name, path: worktree, branch, worktree: true, lastActive: 0 });
+    const worktreeDir = worktreeGitDir(worktree);
+    choices.push({
+      name,
+      path: worktree,
+      branch,
+      worktree: true,
+      lastActive: worktreeDir ? lastActive(worktreeDir) : 0,
+    });
   }
   return choices;
 }
@@ -91,4 +120,27 @@ export async function listRepoChoices(folders: string[]): Promise<RepoChoice[]> 
     choices.push(...repoChoices);
   }
   return choices;
+}
+
+export function rankRepoChoices(
+  choices: RepoChoice[],
+  recentPaths: string[],
+  currentPath: string | undefined
+): RepoChoice[] {
+  const recentRank = new Map<string, number>();
+  for (const recent of recentPaths) {
+    if (!recentRank.has(recent)) {
+      recentRank.set(recent, recentRank.size);
+    }
+  }
+
+  const rank = (choice: RepoChoice): number => {
+    if (choice.path === currentPath) {
+      return -1;
+    }
+    return recentRank.get(choice.path) ?? recentRank.size;
+  };
+  const ranked = [...choices];
+  ranked.sort((a, b) => rank(a) - rank(b) || b.lastActive - a.lastActive);
+  return ranked;
 }
