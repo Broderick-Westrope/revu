@@ -17,4 +17,6 @@ export interface LocalComment {
   text: string;
   createdAt: string;
   quotedThread?: QuotedThread;
+  // sentAt is when the comment was sent to Anvil, so it isn't sent twice.
+  sentAt?: string;
 }
