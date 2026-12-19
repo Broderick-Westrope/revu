@@ -77,7 +77,7 @@ export class CommentManager implements vscode.Disposable {
       const thread = this.controller.createCommentThread(vscode.Uri.file(absolutePath), range, [
         toVsCodeComment(comment),
       ]);
-      thread.label = 'Local';
+      thread.label = comment.sentAt === undefined ? 'Local' : 'Sent to Anvil';
       thread.contextValue = 'revuLocal';
       thread.collapsibleState = vscode.CommentThreadCollapsibleState.Collapsed;
       this.threads.set(comment.id, thread);

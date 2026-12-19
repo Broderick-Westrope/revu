@@ -161,6 +161,20 @@ suite('comment store', () => {
     assert.deepStrictEqual(reopened.all(), [legacy]);
   });
 
+  test('markSent stamps only the given comments', async () => {
+    const store = await storeOn(stubMemento());
+    await store.add(makeComment({ id: 'a' }));
+    await store.add(makeComment({ id: 'b' }));
+    await store.markSent(['a'], '2026-12-20T00:00:00.000Z');
+    assert.deepStrictEqual(
+      store.all().map((c) => [c.id, c.sentAt]),
+      [
+        ['a', '2026-12-20T00:00:00.000Z'],
+        ['b', undefined],
+      ]
+    );
+  });
+
   test('a detached HEAD leaves the legacy list for the next branch', async () => {
     const memento = stubMemento();
     const legacy = makeComment({ id: 'legacy' });

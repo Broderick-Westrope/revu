@@ -43,6 +43,11 @@ export class CommentStore {
     await this.write(this.all().map((c) => (c.id === id ? { ...c, text } : c)));
   }
 
+  async markSent(ids: string[], at: string): Promise<void> {
+    const sent = new Set(ids);
+    await this.write(this.all().map((c) => (sent.has(c.id) ? { ...c, sentAt: at } : c)));
+  }
+
   async remove(id: string): Promise<void> {
     await this.write(this.all().filter((c) => c.id !== id));
   }

@@ -55,7 +55,7 @@ A typical pass:
 1. In **Changes**, open each file. Modified and renamed files open as native diffs with the live file on the right, so you can edit and comment in place. Added files open as the file itself, and deleted files open read-only as they were on the parent; their tabs carry an `A` or `D` badge. Open File on a modified row shows the whole file without the diff.
 2. Comment with the `+` in the gutter. GitHub threads for the branch's own PR render inline, read-only, and you can quote one into a local comment.
 3. In **Checkpoint**, use Mark Safe on the commits you've read. Next time, the milestone button in **Changes** narrows the list to files changed since then.
-4. Run `Revu: Copy All Comments as Markdown` and paste the result into your agent.
+4. Run `Revu: Send Review to Anvil` to send the branch's unsent comments to the Anvil lead working on it (or Anvil's chief when no lead owns it), with five seconds to cancel; sent comments stay, marked "Sent to Anvil", and aren't sent again. With another agent, run `Revu: Copy All Comments as Markdown` and paste the result.
 
 ### Opening a review from the terminal
 
@@ -131,6 +131,7 @@ It changes your local repo only when you ask: Pull Default Branch fetches and fa
 | `Revu: Remove Checkpoint` | Delete the branch's checkpoint ref. |
 | `Revu: Compare with Working Tree` | From a commit diff, show the same file against the working tree. |
 | `Revu: Refresh PR Threads` | Re-fetch GitHub review threads for the branch's PR. |
+| `Revu: Send Review to Anvil` | Send the branch's unsent local comments through `anvil review submit` (`revu.anvilPath` names the binary). |
 | `Revu: Copy All Comments as Markdown` | Copy the branch's local comments to the clipboard. |
 | `Revu: Clear All Comments` | Delete the branch's local comments (with confirmation). |
 
