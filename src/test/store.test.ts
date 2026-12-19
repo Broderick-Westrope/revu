@@ -165,7 +165,7 @@ suite('comment store', () => {
     const store = await storeOn(stubMemento());
     await store.add(makeComment({ id: 'a' }));
     await store.add(makeComment({ id: 'b' }));
-    await store.markSent(['a'], '2026-12-20T00:00:00.000Z');
+    await store.markSent('main', ['a'], '2026-12-20T00:00:00.000Z');
     assert.deepStrictEqual(
       store.all().map((c) => [c.id, c.sentAt]),
       [
@@ -173,6 +173,16 @@ suite('comment store', () => {
         ['b', undefined],
       ]
     );
+  });
+
+  test('markSent stamps the branch it names even after a switch', async () => {
+    const store = await storeOn(stubMemento(), 'a');
+    await store.add(makeComment({ id: 'x' }));
+    await store.setBranch('b');
+    await store.markSent('a', ['x'], '2026-12-20T00:00:00.000Z');
+    assert.deepStrictEqual(store.all(), []);
+    await store.setBranch('a');
+    assert.strictEqual(store.all()[0].sentAt, '2026-12-20T00:00:00.000Z');
   });
 
   test('a detached HEAD leaves the legacy list for the next branch', async () => {

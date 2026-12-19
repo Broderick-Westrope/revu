@@ -43,9 +43,17 @@ export class CommentStore {
     await this.write(this.all().map((c) => (c.id === id ? { ...c, text } : c)));
   }
 
-  async markSent(ids: string[], at: string): Promise<void> {
+  // markSent stamps the given comments of branch, which may no longer be
+  // the current one.
+  async markSent(branch: string, ids: string[], at: string): Promise<void> {
+    const key = `${BRANCH_KEY_PREFIX}${branch}`;
     const sent = new Set(ids);
-    await this.write(this.all().map((c) => (sent.has(c.id) ? { ...c, sentAt: at } : c)));
+    const comments = this.memento.get<LocalComment[]>(key, []);
+    await this.memento.update(
+      key,
+      comments.map((c) => (sent.has(c.id) ? { ...c, sentAt: at } : c))
+    );
+    this.emitter.fire();
   }
 
   async remove(id: string): Promise<void> {

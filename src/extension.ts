@@ -71,7 +71,9 @@ export function activate(context: vscode.ExtensionContext): void {
   const store = new CommentStore(context.workspaceState);
   const manager = registerComments(context, store);
   context.subscriptions.push(
-    vscode.commands.registerCommand('revu.sendReviewToAnvil', () => sendReviewToAnvil(store, manager)),
+    vscode.commands.registerCommand('revu.sendReviewToAnvil', () =>
+      sendReviewToAnvil(store, manager)
+    ),
     vscode.commands.registerCommand('revu.quoteComment', (comment: vscode.Comment | undefined) =>
       quoteComment(manager, comment)
     ),
