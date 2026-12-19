@@ -136,6 +136,17 @@ export class CommentManager implements vscode.Disposable {
     this.threads.set(comment.id, thread);
   }
 
+  // markSent relabels the threads of sent comments in place, so open
+  // threads and half-typed replies survive.
+  markSent(ids: string[]): void {
+    for (const id of ids) {
+      const thread = this.threads.get(id);
+      if (thread) {
+        thread.label = 'Sent to Anvil';
+      }
+    }
+  }
+
   deleteComment(thread: vscode.CommentThread): void {
     for (const [id, tracked] of this.threads) {
       if (tracked === thread) {

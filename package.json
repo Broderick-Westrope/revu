@@ -402,6 +402,7 @@
         "revu.anvilPath": {
           "type": "string",
           "default": "anvil",
+          "scope": "machine",
           "markdownDescription": "The `anvil` binary `Revu: Send Review to Anvil` runs. Set an absolute path when VS Code's `PATH` doesn't include it."
         }
       }
