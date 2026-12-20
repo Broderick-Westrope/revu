@@ -231,6 +231,21 @@ suite('review state focus base', () => {
     assert.strictEqual(state.snapshot?.focusBase, undefined);
   });
 
+  test('checking out another branch clears the focus base and head', async () => {
+    const { repo, first } = await makeTrunk();
+    const head = (await git(repo, ['rev-parse', 'HEAD~1'])).trim();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+    await state.setFocusBase(first, head);
+
+    await git(repo, ['checkout', '-q', '-b', 'feat']);
+    await state.refresh();
+    await git(repo, ['checkout', '-q', 'main']);
+    await state.refresh();
+
+    assert.strictEqual(state.snapshot?.focusBase, undefined);
+    assert.strictEqual(state.snapshot?.focusHead, undefined);
+  });
+
   test('a focus base writes no refs', async () => {
     const { repo, first } = await makeTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));

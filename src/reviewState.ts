@@ -28,7 +28,7 @@ export class ReviewState {
   private readonly emitter = new vscode.EventEmitter<void>();
   private external: StackExternal = { prs: [] };
   private checkpointMode = false;
-  private focusBase: (FocusRef & { head?: FocusRef }) | undefined;
+  private focusBase: (FocusRef & { head?: FocusRef; branch: string | undefined }) | undefined;
   private current: ReviewSnapshot | undefined;
   private lastFingerprint: string | undefined;
   private lastError: string | undefined;
@@ -58,7 +58,11 @@ export class ReviewState {
     if (sha === undefined) {
       this.focusBase = undefined;
     } else {
-      this.focusBase = { requested: sha, sha: await resolveRef(this.repoRoot, sha) };
+      this.focusBase = {
+        requested: sha,
+        sha: await resolveRef(this.repoRoot, sha),
+        branch: await checkedOutBranch(this.repoRoot),
+      };
       if (head !== undefined) {
         this.focusBase.head = { requested: head, sha: await resolveRef(this.repoRoot, head) };
       }
@@ -113,6 +117,9 @@ export class ReviewState {
     let branch: string | undefined;
     try {
       branch = await checkedOutBranch(this.repoRoot);
+      if (this.focusBase && this.focusBase.branch !== branch) {
+        this.focusBase = undefined;
+      }
       fingerprint = await this.fingerprint();
       const stack = await resolveStack(this.repoRoot, this.external);
       next = { stack, checkpointMode: this.checkpointMode, ...(await this.base(stack)) };
