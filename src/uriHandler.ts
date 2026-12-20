@@ -69,10 +69,11 @@ export function registerUriHandler(
           return;
         }
 
+        let checkpointMode: boolean | undefined;
         if (request.mode) {
-          await state.setCheckpointMode(request.mode === 'checkpoint');
+          checkpointMode = request.mode === 'checkpoint';
         }
-        await state.setFocusBase(request.base, request.head);
+        await state.setFocusBase(request.base, request.head, checkpointMode);
       },
     })
   );

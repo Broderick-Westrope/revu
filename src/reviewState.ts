@@ -24,11 +24,13 @@ export interface ReviewSnapshot {
 
 type FocusRef = { requested: string; sha: string | undefined };
 
+type Focus = FocusRef & { head?: FocusRef; branch: string | undefined };
+
 export class ReviewState {
   private readonly emitter = new vscode.EventEmitter<void>();
   private external: StackExternal = { prs: [] };
   private checkpointMode = false;
-  private focusBase: (FocusRef & { head?: FocusRef; branch: string | undefined }) | undefined;
+  private focusBase: Focus | undefined;
   private current: ReviewSnapshot | undefined;
   private lastFingerprint: string | undefined;
   private lastError: string | undefined;
@@ -56,28 +58,34 @@ export class ReviewState {
     await this.refresh();
   }
 
-  async setFocusBase(sha: string | undefined, head?: string): Promise<void> {
+  async setFocusBase(
+    sha: string | undefined,
+    head?: string,
+    checkpointMode?: boolean
+  ): Promise<void> {
     const request = ++this.focusRequest;
-    if (sha === undefined) {
-      this.focusBase = undefined;
-      await this.refresh();
-      return;
+    let focus: Focus | undefined;
+    if (sha !== undefined) {
+      const [baseSha, headSha, branch] = await Promise.all([
+        resolveRef(this.repoRoot, sha),
+        head === undefined ? undefined : resolveRef(this.repoRoot, head),
+        checkedOutBranch(this.repoRoot),
+      ]);
+      if (request !== this.focusRequest) {
+        return;
+      }
+
+      let focusHead: FocusRef | undefined;
+      if (head !== undefined) {
+        focusHead = { requested: head, sha: headSha };
+      }
+      focus = { requested: sha, sha: baseSha, head: focusHead, branch };
     }
 
-    const [baseSha, headSha, branch] = await Promise.all([
-      resolveRef(this.repoRoot, sha),
-      head === undefined ? undefined : resolveRef(this.repoRoot, head),
-      checkedOutBranch(this.repoRoot),
-    ]);
-    if (request !== this.focusRequest) {
-      return;
+    if (checkpointMode !== undefined) {
+      this.checkpointMode = checkpointMode;
     }
-
-    let focusHead: FocusRef | undefined;
-    if (head !== undefined) {
-      focusHead = { requested: head, sha: headSha };
-    }
-    this.focusBase = { requested: sha, sha: baseSha, head: focusHead, branch };
+    this.focusBase = focus;
     await this.refresh();
   }
 

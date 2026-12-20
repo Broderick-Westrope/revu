@@ -274,6 +274,31 @@ suite('review state focus base', () => {
     assert.strictEqual(state.snapshot?.focusHead, undefined);
   });
 
+  test('a focus link with a mode applies the mode and keeps its focus base in one refresh', async () => {
+    const { repo, first } = await makeTrunk();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+    await state.refresh();
+    let fired = 0;
+    state.onDidChange(() => fired++);
+
+    await state.setFocusBase(first, undefined, true);
+
+    assert.strictEqual(state.snapshot?.checkpointMode, true);
+    assert.strictEqual(state.snapshot?.focusBase, first);
+    assert.strictEqual(fired, 1);
+  });
+
+  test('a focus link with a mode and no base applies the mode and clears the focus', async () => {
+    const { repo, first } = await makeTrunk();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+    await state.setFocusBase(first);
+
+    await state.setFocusBase(undefined, undefined, true);
+
+    assert.strictEqual(state.snapshot?.checkpointMode, true);
+    assert.strictEqual(state.snapshot?.focusBase, undefined);
+  });
+
   test('a focus base writes no refs', async () => {
     const { repo, first } = await makeTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
