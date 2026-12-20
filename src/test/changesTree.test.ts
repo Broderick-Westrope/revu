@@ -182,6 +182,31 @@ suite('changes tree provider', () => {
     assert.strictEqual(captured.description, 'on main');
   });
 
+  test('a focus base on the trunk lists and names the changes since that commit', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const first = await commitFile(repo, 'first.txt');
+    await commitFile(repo, 'second.txt');
+    const { provider, state, captured } = await setup(repo);
+
+    await state.setFocusBase(first);
+
+    assert.deepStrictEqual(await filePaths(provider), ['second.txt']);
+    assert.strictEqual(captured.description, `on main · since ${first.slice(0, 7)}`);
+  });
+
+  test('a focus base with nothing since it says so', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const first = await commitFile(repo, 'first.txt');
+    const { provider, state, captured } = await setup(repo);
+
+    await state.setFocusBase(first);
+
+    assert.deepStrictEqual(await provider.getChildren(), []);
+    assert.strictEqual(captured.message, `No changes since ${first.slice(0, 7)}.`);
+  });
+
   test('a conflicted file row shows conflict as its description', async () => {
     const repo = await makeStack();
     await git(repo, ['config', 'rerere.enabled', 'false']);
