@@ -242,3 +242,52 @@ suite('review state focus base', () => {
     assert.strictEqual(await git(repo, ['for-each-ref', 'refs/revu']), '');
   });
 });
+
+suite('review state focus head', () => {
+  async function makeSharedTrunk(): Promise<{ repo: string; a: string; b: string; c: string }> {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'revu-review-state-test-'));
+    repos.push(repo);
+    await git(repo, ['init', '-b', 'main']);
+    await git(repo, ['config', 'user.email', 'test@example.com']);
+    await git(repo, ['config', 'user.name', 'Test User']);
+    const a = await commitFile(repo, 'a.txt');
+    const b = await commitFile(repo, 'lead.txt');
+    const c = await commitFile(repo, 'other.txt');
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'uncommitted\n');
+    return { repo, a, b, c };
+  }
+
+  test('a head that is not HEAD lists only the files changed between base and head', async () => {
+    const { repo, a, b } = await makeSharedTrunk();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+
+    await state.setFocusBase(a, b.slice(0, 7));
+
+    assert.strictEqual(state.snapshot?.focusBase, a);
+    assert.strictEqual(state.snapshot?.focusHead, b);
+    assert.deepStrictEqual(await filePaths(state), ['lead.txt']);
+  });
+
+  test('a head at HEAD lists everything since base including uncommitted work', async () => {
+    const { repo, a, c } = await makeSharedTrunk();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+
+    await state.setFocusBase(a, c);
+
+    assert.strictEqual(state.snapshot?.focusHead, undefined);
+    assert.deepStrictEqual(await filePaths(state), ['a.txt', 'lead.txt', 'other.txt']);
+  });
+
+  test('a head that is not in the repo says so', async () => {
+    const { repo, a } = await makeSharedTrunk();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+
+    await state.setFocusBase(a, 'deadbeef');
+
+    assert.strictEqual(state.snapshot?.base, undefined);
+    assert.strictEqual(
+      state.snapshot?.unavailable,
+      "Commit deadbeef from the focus link isn't in this repo."
+    );
+  });
+});
