@@ -120,7 +120,11 @@ export function activate(context: vscode.ExtensionContext): void {
       withState((state) => state.setCheckpointMode(false))
     ),
     vscode.commands.registerCommand('revu.openChangesFile', (node: ChangesFileNode) =>
-      openChangedFile(node.file, { repoRoot: node.repoRoot, baseRef: node.baseRef })
+      openChangedFile(node.file, {
+        repoRoot: node.repoRoot,
+        baseRef: node.baseRef,
+        headRef: node.headRef,
+      })
     ),
     vscode.commands.registerCommand('revu.openChangedFileSource', (node: ChangesFileNode) =>
       vscode.commands.executeCommand(

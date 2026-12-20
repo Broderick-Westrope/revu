@@ -7,6 +7,7 @@ import { EMPTY_REF, makeGitUri } from '../gitContentProvider';
 export interface DiffBase {
   repoRoot: string;
   baseRef: string;
+  headRef?: string;
 }
 
 export async function showDiff(
@@ -14,8 +15,13 @@ export async function showDiff(
   base: DiffBase,
   options?: vscode.TextDocumentShowOptions
 ): Promise<void> {
-  const { repoRoot, baseRef } = base;
-  const fileUri = (p: string): vscode.Uri => vscode.Uri.file(path.join(repoRoot, p));
+  const { repoRoot, baseRef, headRef } = base;
+  const fileUri = (p: string): vscode.Uri => {
+    if (headRef) {
+      return makeGitUri(repoRoot, headRef, p);
+    }
+    return vscode.Uri.file(path.join(repoRoot, p));
+  };
 
   switch (changed.status) {
     case 'M':
@@ -71,7 +77,7 @@ export async function openChangedFile(
     case 'U':
       await vscode.commands.executeCommand(
         'vscode.open',
-        addedFileUri(base.repoRoot, changed),
+        addedFileUri(base.repoRoot, changed, base.headRef),
         options
       );
       return;

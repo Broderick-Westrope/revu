@@ -15,6 +15,7 @@ export interface ChangesFileNode {
   kind: 'file';
   file: ChangedFile;
   baseRef: string;
+  headRef?: string;
   repoRoot: string;
 }
 
@@ -59,7 +60,12 @@ export function parentDescription(resolution: BranchResolution): string {
   return text;
 }
 
-function buildTree(files: ChangedFile[], baseRef: string, repoRoot: string): ChangesNode[] {
+function buildTree(
+  files: ChangedFile[],
+  baseRef: string,
+  repoRoot: string,
+  headRef: string | undefined
+): ChangesNode[] {
   const root: ChangesFolderNode = { kind: 'folder', name: '', children: [] };
   for (const file of files) {
     const segments = file.path.split('/');
@@ -74,7 +80,7 @@ function buildTree(files: ChangedFile[], baseRef: string, repoRoot: string): Cha
       }
       folder = next;
     }
-    folder.children.push({ kind: 'file', file, baseRef, repoRoot });
+    folder.children.push({ kind: 'file', file, baseRef, headRef, repoRoot });
   }
   sortTree(root);
   return root.children;
@@ -147,7 +153,7 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
       this.setMessage?.(`Could not list changes: ${(err as Error).message}`);
       return [];
     }
-    this.decorations?.setFiles(files, this.state.repoRoot, snapshot.base);
+    this.decorations?.setFiles(files, this.state.repoRoot, snapshot.base, snapshot.focusHead);
     if (files.length === 0) {
       let message = `No changes against ${current.parent}.`;
       if (snapshot.focusBase) {
@@ -157,7 +163,7 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
       }
       this.setMessage?.(message);
     }
-    return buildTree(files, snapshot.base, this.state.repoRoot);
+    return buildTree(files, snapshot.base, this.state.repoRoot, snapshot.focusHead);
   }
 
   getTreeItem(element: ChangesNode): vscode.TreeItem {

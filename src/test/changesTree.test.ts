@@ -294,6 +294,56 @@ suite('opening changed files', () => {
 
     assert.ok(vscode.window.tabGroups.activeTabGroup.activeTab?.input instanceof vscode.TabInputTextDiff);
   });
+
+  test('with a head ref a modified file diffs against the head version, not the working tree', async () => {
+    const repo = await makeStack();
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'at head\n');
+    await git(repo, ['commit', '-qam', 'change a.txt']);
+    const head = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'later\n');
+
+    await openChangedFile({ path: 'a.txt', status: 'M' }, { repoRoot: repo, baseRef: base, headRef: head });
+
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    assert.ok(input instanceof vscode.TabInputTextDiff);
+    assert.strictEqual((JSON.parse(input.original.query) as GitUriQuery).ref, base);
+    assert.strictEqual((JSON.parse(input.modified.query) as GitUriQuery).ref, head);
+    const modified = await vscode.workspace.openTextDocument(input.modified);
+    assert.strictEqual(modified.getText(), 'at head\n');
+  });
+
+  test('with a head ref an added file opens as it was at head with an A badge', async () => {
+    const repo = await makeStack();
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    const head = await commitFile(repo, 'added.txt');
+    await git(repo, ['rm', '-q', 'added.txt']);
+    const added = { path: 'added.txt', status: 'A' as const };
+
+    await openChangedFile(added, { repoRoot: repo, baseRef: base, headRef: head });
+
+    const editor = vscode.window.activeTextEditor;
+    assert.ok(editor);
+    assert.strictEqual(editor.document.getText(), 'added.txt\n');
+    assert.strictEqual((JSON.parse(editor.document.uri.query) as GitUriQuery).ref, head);
+    const decoration = changeDecorations([added], repo, base, head).get(editor.document.uri.toString());
+    assert.strictEqual(decoration?.badge, 'A');
+  });
+
+  test('a focus head reaches the file nodes of the Changes view', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    const head = await commitFile(repo, 'lead.txt');
+    await commitFile(repo, 'other.txt');
+    const { provider, state } = await setup(repo);
+
+    await state.setFocusBase(base, head);
+
+    const [node] = await provider.getChildren();
+    assert.strictEqual(node.kind, 'file');
+    assert.strictEqual(node.kind === 'file' ? node.headRef : undefined, head);
+  });
 });
 
 suite('changes tree errors', () => {
