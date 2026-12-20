@@ -129,21 +129,30 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
       return [];
     }
     const snapshot = this.state.snapshot;
-    const current = snapshot?.stack.current;
-    if (!snapshot || !current) {
-      this.setMessage?.(snapshot ? 'HEAD is detached. Check out a branch to review it.' : undefined);
+    if (!snapshot) {
+      this.setMessage?.(undefined);
       this.setDescription?.(undefined);
       return [];
     }
-    let description = current.onTrunk ? `on ${current.parent}` : parentDescription(current);
-    if (snapshot.focusBase && snapshot.focusHead) {
-      description += ` · ${snapshot.focusBase.slice(0, 7)}..${snapshot.focusHead.slice(0, 7)}`;
-    } else if (snapshot.focusBase) {
-      description += ` · since ${snapshot.focusBase.slice(0, 7)}`;
-    } else if (snapshot.checkpointMode) {
-      description += ' · since checkpoint';
+    const current = snapshot.stack.current;
+    if (!current && !snapshot.focusBase) {
+      this.setMessage?.('HEAD is detached. Check out a branch to review it.');
+      this.setDescription?.(undefined);
+      return [];
     }
-    this.setDescription?.(description);
+
+    const description: string[] = [];
+    if (current) {
+      description.push(current.onTrunk ? `on ${current.parent}` : parentDescription(current));
+    }
+    if (snapshot.focusBase && snapshot.focusHead) {
+      description.push(`${snapshot.focusBase.slice(0, 7)}..${snapshot.focusHead.slice(0, 7)}`);
+    } else if (snapshot.focusBase) {
+      description.push(`since ${snapshot.focusBase.slice(0, 7)}`);
+    } else if (snapshot.checkpointMode) {
+      description.push('since checkpoint');
+    }
+    this.setDescription?.(description.join(' · '));
     this.setMessage?.(snapshot.unavailable);
     if (!snapshot.base) {
       return [];
@@ -157,7 +166,7 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
     }
     this.decorations?.setFiles(files, this.state.repoRoot, snapshot.base, snapshot.focusHead);
     if (files.length === 0) {
-      let message = `No changes against ${current.parent}.`;
+      let message: string | undefined;
       if (snapshot.focusBase && snapshot.focusHead) {
         const base = snapshot.focusBase.slice(0, 7);
         message = `No changes between ${base} and ${snapshot.focusHead.slice(0, 7)}.`;
@@ -165,6 +174,8 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
         message = `No changes since ${snapshot.focusBase.slice(0, 7)}.`;
       } else if (snapshot.checkpointMode) {
         message = 'No changes since the checkpoint.';
+      } else if (current) {
+        message = `No changes against ${current.parent}.`;
       }
       this.setMessage?.(message);
     }

@@ -207,6 +207,20 @@ suite('changes tree provider', () => {
     assert.strictEqual(captured.message, `No changes since ${first.slice(0, 7)}.`);
   });
 
+  test('a focus base on a detached HEAD still lists and names the changes since that commit', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const first = await commitFile(repo, 'first.txt');
+    await commitFile(repo, 'second.txt');
+    await git(repo, ['checkout', '-q', '--detach']);
+    const { provider, state, captured } = await setup(repo);
+
+    await state.setFocusBase(first);
+
+    assert.deepStrictEqual(await filePaths(provider), ['second.txt']);
+    assert.strictEqual(captured.description, `since ${first.slice(0, 7)}`);
+  });
+
   test('a focus head that is not HEAD names the base and head commits', async () => {
     const repo = await makeStack();
     await git(repo, ['checkout', '-q', 'main']);
