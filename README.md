@@ -75,7 +75,7 @@ revu open feat/port                # a branch's worktree, created with wtp if it
 revu open ../other-worktree --since-checkpoint
 ```
 
-`--since-checkpoint` and `--all` set the Changes view's checkpoint mode. It runs `code`, so `code` must be VS Code's CLI. Under the hood it opens `vscode://broderick-westrope.revu/focus?path=<worktree>&mode=<checkpoint|all>`, which only the window showing that worktree acts on. Adding `base=<sha>` shows the changes since that commit without touching the saved checkpoint, until the next focus link or a checkpoint toggle. Adding `head=<sha>` as well shows only the commits from `base` to `head`, comparing against `head`'s version of each file, unless `head` is the checked-out commit.
+`--since-checkpoint` and `--all` set the Changes view's checkpoint mode. It runs `code`, so `code` must be VS Code's CLI. Under the hood it opens `vscode://broderick-westrope.revu/focus?path=<worktree>&mode=<checkpoint|all>`, which only the window showing that worktree acts on. Adding `base=<sha>` shows the changes since that commit without touching the saved checkpoint, until the next focus link or a checkpoint toggle. Adding `head=<sha>` as well shows only the commits from `base` to `head`, comparing against `head`'s version of each file, unless `head` is the checked-out commit of a branch other than the trunk, where the working tree's changes show too.
 
 Suggested shortcuts, as a starting point for `keybindings.json`:
 

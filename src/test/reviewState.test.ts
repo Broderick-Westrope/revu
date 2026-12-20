@@ -268,14 +268,27 @@ suite('review state focus head', () => {
     assert.deepStrictEqual(await filePaths(state), ['lead.txt']);
   });
 
-  test('a head at HEAD lists everything since base including uncommitted work', async () => {
+  test('a head at HEAD on the trunk lists only committed changes, never the shared working tree', async () => {
     const { repo, a, c } = await makeSharedTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
 
     await state.setFocusBase(a, c);
 
+    assert.strictEqual(state.snapshot?.focusHead, c);
+    assert.deepStrictEqual(await filePaths(state), ['lead.txt', 'other.txt']);
+  });
+
+  test('a head at HEAD on a feature branch lists everything since base including uncommitted work', async () => {
+    const { repo, a } = await makeSharedTrunk();
+    await git(repo, ['checkout', '-q', '-b', 'feat']);
+    const d = await commitFile(repo, 'feat.txt');
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'uncommitted\n');
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+
+    await state.setFocusBase(a, d);
+
     assert.strictEqual(state.snapshot?.focusHead, undefined);
-    assert.deepStrictEqual(await filePaths(state), ['a.txt', 'lead.txt', 'other.txt']);
+    assert.deepStrictEqual(await filePaths(state), ['a.txt', 'feat.txt', 'lead.txt', 'other.txt']);
   });
 
   test('a head that is not in the repo says so', async () => {
