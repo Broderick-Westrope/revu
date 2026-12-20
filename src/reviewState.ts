@@ -228,10 +228,9 @@ export class ReviewState {
         return { unavailable: `Commit ${head.requested} from the focus link isn't in this repo.` };
       }
 
-      // On the trunk other agents and the user share the working tree, so
-      // only a feature branch's uncommitted work counts as the head's.
       const headSha = await resolveRef(this.repoRoot, 'HEAD');
-      if (head.sha === headSha && stack.current && !stack.current.onTrunk) {
+      const onFeatureBranch = stack.current !== undefined && !stack.current.onTrunk;
+      if (head.sha === headSha && onFeatureBranch) {
         return { base: sha, focusBase: sha };
       }
       return { base: sha, focusBase: sha, focusHead: head.sha };
