@@ -29,6 +29,25 @@ suite('uri handler', () => {
     assert.deepStrictEqual(request, {});
   });
 
+  test('parses a commit head alongside a base', () => {
+    const request = parseFocusUri(
+      uri('vscode://broderick-westrope.revu/focus?base=abc1234&head=DEF5678')
+    );
+    assert.deepStrictEqual(request, { base: 'abc1234', head: 'DEF5678' });
+  });
+
+  test('ignores a head without a base', () => {
+    const request = parseFocusUri(uri('vscode://broderick-westrope.revu/focus?head=def5678'));
+    assert.deepStrictEqual(request, {});
+  });
+
+  test('ignores a head that is not a commit sha', () => {
+    const request = parseFocusUri(
+      uri('vscode://broderick-westrope.revu/focus?base=abc1234&head=HEAD~1')
+    );
+    assert.deepStrictEqual(request, { base: 'abc1234' });
+  });
+
   test('rejects other paths', () => {
     assert.strictEqual(parseFocusUri(uri('vscode://broderick-westrope.revu/open')), undefined);
   });
