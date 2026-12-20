@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { getCheckpointState } from './checkpoint';
-import { ChangedFile, changedFiles, checkedOutBranch, git } from './git';
+import { ChangedFile, changedFiles, checkedOutBranch, git, resolveRef } from './git';
 import { StackExternal } from './github/model';
 import { StackResult, resolveStack } from './stack';
 
@@ -10,6 +10,7 @@ export interface ReviewSnapshot {
   stack: StackResult;
   checkpointMode: boolean;
   base?: string;
+  focusBase?: string;
   unavailable?: string;
 }
 
@@ -17,6 +18,7 @@ export class ReviewState {
   private readonly emitter = new vscode.EventEmitter<void>();
   private external: StackExternal = { prs: [] };
   private checkpointMode = false;
+  private focusBase: { requested: string; sha: string | undefined } | undefined;
   private current: ReviewSnapshot | undefined;
   private lastFingerprint: string | undefined;
   private lastError: string | undefined;
@@ -38,6 +40,16 @@ export class ReviewState {
 
   async setCheckpointMode(on: boolean): Promise<void> {
     this.checkpointMode = on;
+    this.focusBase = undefined;
+    await this.refresh();
+  }
+
+  async setFocusBase(sha: string | undefined): Promise<void> {
+    if (sha === undefined) {
+      this.focusBase = undefined;
+    } else {
+      this.focusBase = { requested: sha, sha: await resolveRef(this.repoRoot, sha) };
+    }
     await this.refresh();
   }
 
@@ -113,6 +125,9 @@ export class ReviewState {
   }
 
   async files(snapshot: ReviewSnapshot): Promise<ChangedFile[]> {
+    if (snapshot.focusBase) {
+      return changedFiles(this.repoRoot, snapshot.focusBase, true);
+    }
     const diffBase = snapshot.stack.current?.diffBase;
     if (!snapshot.base || !diffBase) {
       return [];
@@ -164,7 +179,16 @@ export class ReviewState {
     this.emitter.dispose();
   }
 
-  private async base(stack: StackResult): Promise<{ base?: string; unavailable?: string }> {
+  private async base(
+    stack: StackResult
+  ): Promise<{ base?: string; focusBase?: string; unavailable?: string }> {
+    if (this.focusBase) {
+      const { requested, sha } = this.focusBase;
+      if (!sha) {
+        return { unavailable: `Commit ${requested} from the focus link isn't in this repo.` };
+      }
+      return { base: sha, focusBase: sha };
+    }
     const current = stack.current;
     if (!current) {
       return {};

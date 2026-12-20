@@ -161,3 +161,84 @@ suite('review state overlapping fetches', () => {
     assert.strictEqual(state.snapshot?.stack.current?.pr?.number, 2);
   });
 });
+
+async function makeTrunk(): Promise<{ repo: string; first: string }> {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'revu-review-state-test-'));
+  repos.push(repo);
+  await git(repo, ['init', '-b', 'main']);
+  await git(repo, ['config', 'user.email', 'test@example.com']);
+  await git(repo, ['config', 'user.name', 'Test User']);
+  await commitFile(repo, 'base.txt');
+  const first = await commitFile(repo, 'first.txt');
+  await commitFile(repo, 'second.txt');
+  await commitFile(repo, 'third.txt');
+  return { repo, first };
+}
+
+async function filePaths(state: ReviewState): Promise<string[]> {
+  const snapshot = state.snapshot;
+  assert.ok(snapshot);
+  const files = await state.files(snapshot);
+  return files.map((file) => file.path).sort();
+}
+
+suite('review state focus base', () => {
+  test('on the trunk lists the files changed since the focus base', async () => {
+    const { repo, first } = await makeTrunk();
+    fs.writeFileSync(path.join(repo, 'scratch.txt'), 'uncommitted\n');
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+    await state.refresh();
+
+    await state.setFocusBase(first.slice(0, 7));
+
+    assert.strictEqual(state.snapshot?.stack.current?.onTrunk, true);
+    assert.strictEqual(state.snapshot?.base, first);
+    assert.strictEqual(state.snapshot?.focusBase, first);
+    assert.deepStrictEqual(await filePaths(state), ['scratch.txt', 'second.txt', 'third.txt']);
+  });
+
+  test('a focus base that is not in the repo says so', async () => {
+    const { repo } = await makeTrunk();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+
+    await state.setFocusBase('deadbeef');
+
+    assert.strictEqual(state.snapshot?.base, undefined);
+    assert.strictEqual(
+      state.snapshot?.unavailable,
+      "Commit deadbeef from the focus link isn't in this repo."
+    );
+  });
+
+  test('toggling checkpoint mode clears the focus base', async () => {
+    const { repo, first } = await makeTrunk();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+    await state.setFocusBase(first);
+
+    await state.setCheckpointMode(true);
+
+    assert.strictEqual(state.snapshot?.focusBase, undefined);
+    assert.notStrictEqual(state.snapshot?.base, first);
+  });
+
+  test('an undefined focus base clears an earlier one', async () => {
+    const { repo, first } = await makeTrunk();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+    await state.setFocusBase(first);
+
+    await state.setFocusBase(undefined);
+
+    assert.strictEqual(state.snapshot?.focusBase, undefined);
+  });
+
+  test('a focus base writes no refs', async () => {
+    const { repo, first } = await makeTrunk();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+
+    await state.setFocusBase(first);
+    await state.setCheckpointMode(true);
+    await state.setFocusBase(first);
+
+    assert.strictEqual(await git(repo, ['for-each-ref', 'refs/revu']), '');
+  });
+});
