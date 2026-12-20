@@ -260,6 +260,10 @@ export async function aheadBehind(
   return { ahead, behind };
 }
 
+export function shortSha(sha: string): string {
+  return sha.slice(0, 7);
+}
+
 export function isInside(root: string, file: string): boolean {
   const rel = path.relative(realPath(root), realPath(file));
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);

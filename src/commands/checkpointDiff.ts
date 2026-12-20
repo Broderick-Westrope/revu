@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { CommitFileNode, CommitNode, WorkingTreeFileNode, commitDiff } from '../checkpointTree';
-import { ChangedFile, changedFiles } from '../git';
+import { ChangedFile, changedFiles, shortSha } from '../git';
 import { EMPTY_REF, GitUriQuery, REVU_GIT_SCHEME, makeGitUri } from '../gitContentProvider';
 import { showDiff } from './openDiff';
 
@@ -48,7 +48,7 @@ export async function openCommitFileDiff(node: CommitFileNode): Promise<void> {
     'vscode.diff',
     makeGitUri(node.repoRoot, node.parentSha, leftPath, context),
     makeGitUri(node.repoRoot, node.commitSha, node.file.path, context),
-    `${path.basename(node.file.path)} (${node.commitSha.slice(0, 7)})`
+    `${path.basename(node.file.path)} (${shortSha(node.commitSha)})`
   );
 }
 

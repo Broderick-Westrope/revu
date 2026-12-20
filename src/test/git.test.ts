@@ -10,6 +10,7 @@ import {
   repoRoot,
   showFile,
   isInside,
+  shortSha,
 } from '../git';
 
 function run(cwd: string, cmd: string, args: string[]): Promise<string> {
@@ -27,6 +28,12 @@ function run(cwd: string, cmd: string, args: string[]): Promise<string> {
 function git(cwd: string, args: string[]): Promise<string> {
   return run(cwd, 'git', args);
 }
+
+suite('shortSha', () => {
+  test('keeps the first seven characters of a sha', () => {
+    assert.strictEqual(shortSha('0123456789abcdef0123456789abcdef01234567'), '0123456');
+  });
+});
 
 suite('git wrapper', () => {
   let repo: string;

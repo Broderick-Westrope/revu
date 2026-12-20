@@ -13,6 +13,7 @@ import {
   listCommits,
   repoRoot,
   resolveRef,
+  shortSha,
 } from '../git';
 
 export function expectedOldSha(state: CheckpointState): string | undefined {
@@ -130,7 +131,7 @@ export async function checkpointPickItems(
   if (implicitBase) {
     items.push({
       label: 'Merge-base with parent',
-      description: implicitBase.slice(0, 7),
+      description: shortSha(implicitBase),
       sha: implicitBase,
     });
   }

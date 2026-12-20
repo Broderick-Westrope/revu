@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { ChangeDecorationProvider } from './changeDecorations';
-import { ChangedFile } from './git';
+import { ChangedFile, shortSha } from './git';
 import { ReviewState } from './reviewState';
 import { BranchResolution, ParentSource } from './stack';
 
@@ -146,9 +146,9 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
       description.push(current.onTrunk ? `on ${current.parent}` : parentDescription(current));
     }
     if (snapshot.focusBase && snapshot.focusHead) {
-      description.push(`${snapshot.focusBase.slice(0, 7)}..${snapshot.focusHead.slice(0, 7)}`);
+      description.push(`${shortSha(snapshot.focusBase)}..${shortSha(snapshot.focusHead)}`);
     } else if (snapshot.focusBase) {
-      description.push(`since ${snapshot.focusBase.slice(0, 7)}`);
+      description.push(`since ${shortSha(snapshot.focusBase)}`);
     } else if (snapshot.checkpointMode) {
       description.push('since checkpoint');
     }
@@ -168,10 +168,10 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
     if (files.length === 0) {
       let message: string | undefined;
       if (snapshot.focusBase && snapshot.focusHead) {
-        const base = snapshot.focusBase.slice(0, 7);
-        message = `No changes between ${base} and ${snapshot.focusHead.slice(0, 7)}.`;
+        const base = shortSha(snapshot.focusBase);
+        message = `No changes between ${base} and ${shortSha(snapshot.focusHead)}.`;
       } else if (snapshot.focusBase) {
-        message = `No changes since ${snapshot.focusBase.slice(0, 7)}.`;
+        message = `No changes since ${shortSha(snapshot.focusBase)}.`;
       } else if (snapshot.checkpointMode) {
         message = 'No changes since the checkpoint.';
       } else if (current) {
