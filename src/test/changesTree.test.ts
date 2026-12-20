@@ -346,6 +346,21 @@ suite('opening changed files', () => {
     assert.strictEqual(modified.getText(), 'at head\n');
   });
 
+  test('with a head ref at HEAD a clean modified file diffs against the working file, so it takes comments', async () => {
+    const repo = await makeStack();
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'at head\n');
+    await git(repo, ['commit', '-qam', 'change a.txt']);
+    const head = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+
+    await openChangedFile({ path: 'a.txt', status: 'M' }, { repoRoot: repo, baseRef: base, headRef: head });
+
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    assert.ok(input instanceof vscode.TabInputTextDiff);
+    assert.strictEqual(input.modified.scheme, 'file');
+    assert.strictEqual(input.modified.fsPath, vscode.Uri.file(path.join(repo, 'a.txt')).fsPath);
+  });
+
   test('with a head ref an added file opens as it was at head with an A badge', async () => {
     const repo = await makeStack();
     const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();

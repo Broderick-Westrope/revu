@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { addedFileUri, deletedFileUri } from '../changeDecorations';
-import { ChangedFile } from '../git';
+import { ChangedFile, git, resolveRef } from '../git';
 import { EMPTY_REF, makeGitUri } from '../gitContentProvider';
 
 export interface DiffBase {
@@ -10,18 +10,32 @@ export interface DiffBase {
   headRef?: string;
 }
 
+async function headSideUri(
+  repoRoot: string,
+  headRef: string | undefined,
+  p: string
+): Promise<vscode.Uri> {
+  const workingFile = vscode.Uri.file(path.join(repoRoot, p));
+  if (!headRef) {
+    return workingFile;
+  }
+
+  const headSha = await resolveRef(repoRoot, 'HEAD');
+  if (headRef === headSha) {
+    const status = await git(repoRoot, ['status', '--porcelain', '--', p]);
+    if (status.trim() === '') {
+      return workingFile;
+    }
+  }
+  return makeGitUri(repoRoot, headRef, p);
+}
+
 export async function showDiff(
   changed: ChangedFile,
   base: DiffBase,
   options?: vscode.TextDocumentShowOptions
 ): Promise<void> {
   const { repoRoot, baseRef, headRef } = base;
-  const fileUri = (p: string): vscode.Uri => {
-    if (headRef) {
-      return makeGitUri(repoRoot, headRef, p);
-    }
-    return vscode.Uri.file(path.join(repoRoot, p));
-  };
 
   switch (changed.status) {
     case 'M':
@@ -30,7 +44,7 @@ export async function showDiff(
       await vscode.commands.executeCommand(
         'vscode.diff',
         makeGitUri(repoRoot, baseRef, changed.path),
-        fileUri(changed.path),
+        await headSideUri(repoRoot, headRef, changed.path),
         `${path.basename(changed.path)} (Revu)`,
         options
       );
@@ -39,7 +53,7 @@ export async function showDiff(
       await vscode.commands.executeCommand(
         'vscode.diff',
         makeGitUri(repoRoot, baseRef, changed.oldPath ?? changed.path),
-        fileUri(changed.path),
+        await headSideUri(repoRoot, headRef, changed.path),
         `${path.basename(changed.path)} (conflict)`,
         options
       );
@@ -58,7 +72,7 @@ export async function showDiff(
       await vscode.commands.executeCommand(
         'vscode.diff',
         makeGitUri(repoRoot, baseRef, oldPath),
-        fileUri(changed.path),
+        await headSideUri(repoRoot, headRef, changed.path),
         `${path.basename(oldPath)} → ${path.basename(changed.path)}`,
         options
       );
