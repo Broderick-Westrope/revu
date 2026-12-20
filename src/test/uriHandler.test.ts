@@ -19,6 +19,16 @@ suite('uri handler', () => {
     assert.deepStrictEqual(request, {});
   });
 
+  test('parses a commit base from a focus link', () => {
+    const request = parseFocusUri(uri('vscode://broderick-westrope.revu/focus?base=AbC1234'));
+    assert.deepStrictEqual(request, { base: 'AbC1234' });
+  });
+
+  test('ignores a base that is not a commit sha', () => {
+    const request = parseFocusUri(uri('vscode://broderick-westrope.revu/focus?base=main~1'));
+    assert.deepStrictEqual(request, {});
+  });
+
   test('rejects other paths', () => {
     assert.strictEqual(parseFocusUri(uri('vscode://broderick-westrope.revu/open')), undefined);
   });

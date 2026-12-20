@@ -5,6 +5,7 @@ import { ReviewState } from './reviewState';
 export type FocusRequest = {
   path?: string;
   mode?: 'checkpoint' | 'all';
+  base?: string;
 };
 
 export function parseFocusUri(uri: vscode.Uri): FocusRequest | undefined {
@@ -20,6 +21,10 @@ export function parseFocusUri(uri: vscode.Uri): FocusRequest | undefined {
   const mode = params.get('mode');
   if (mode === 'checkpoint' || mode === 'all') {
     request.mode = mode;
+  }
+  const base = params.get('base');
+  if (base && /^[0-9a-f]{4,64}$/i.test(base)) {
+    request.base = base;
   }
   return request;
 }
