@@ -1,8 +1,10 @@
 # Revu
 
-Review the branch you're on against the branch it's stacked on, leave private comments, and hand them to your coding agent, all inside VS Code or Cursor.
+Review the branch you're on against the branch it's stacked on, leave private comments, and hand them to your coding agent, all inside VS Code or Cursor. With [Anvil](https://github.com/Broderick-Westrope/anvil), one command sends them to the lead that made the change while it's still running, or otherwise to Anvil's chief.
 
-![demo](https://raw.githubusercontent.com/Broderick-Westrope/revu/refs/heads/master/media/demo.gif)
+![Revu in VS Code: the Stack, Changes and Checkpoint views, a diff with a local comment marked "Sent to Anvil", and the notification "Revu: sent 3 comments to Anvil's chief."](https://raw.githubusercontent.com/Broderick-Westrope/revu/refs/heads/master/media/demo.png)
+
+<sub>A fictional repo (`tally`) on a branch an Anvil lead made, just after Send Review to Anvil. The lead had finished, so the comments went to Anvil's chief.</sub>
 
 ## Highlights
 
@@ -10,15 +12,15 @@ Review the branch you're on against the branch it's stacked on, leave private co
 - **Knows your stack.** It finds the parent from gh stack, the PR base, or where git says the branch was created, and shows the whole chain with PR state and ahead/behind counts.
 - **One-click branch moves.** Switch to any layer's worktree (creating one with `wtp` if needed), pull the default branch, or merge the parent in.
 - **Checkpoints.** Mark commits as reviewed and narrow the diff to what's changed since, which suits agents that keep committing while you read.
-- **Comments for your agent, not GitHub.** Local, per-branch review comments export as structured markdown. Revu can't write to GitHub at all.
+- **Comments for your agent, not GitHub.** Local, per-branch review comments go to Anvil in one command, or export as structured markdown for any other agent. Revu can't write to GitHub at all.
 
 ## Why it exists
 
-This is a personal tool built around one review flow. An agent in my terminal harness, [anvil](https://github.com/Broderick-Westrope/anvil), already does AI review, but I still read changes myself:
+This is a personal tool built around one review flow. An agent in my harness, [Anvil](https://github.com/Broderick-Westrope/anvil), already does AI review, but I still read changes myself:
 
 1. **Get oriented.** See where the branch sits (what it's stacked on, whether it has a PR) and exactly what it changes.
 2. **Read and annotate.** Leave comments that are questions and doubts for me, not PR feedback.
-3. **Work through them with the agent.** Paste the comments into the terminal and dig in together.
+3. **Work through them with the agent.** Send the comments to Anvil, where the lead that made the change (or the chief, once that lead is done) picks them up, and dig in together.
 4. **Finalise on GitHub.** Whatever survives becomes real PR feedback through the [GitHub Pull Requests](https://marketplace.visualstudio.com/items?itemName=GitHub.vscode-pull-request-github) extension.
 
 Steps 1 to 3 were spread across tools. [GitLens](https://www.gitkraken.com/gitlens) compares a branch with anything, but doesn't know what it's stacked on and every comparison is set up by hand. [pair-review](https://github.com/in-the-loop-labs/pair-review) reviews local changes, but in a browser. [comment-renderer](https://marketplace.visualstudio.com/items?itemName=statiolake.vscode-comment-renderer) exports editor comments as markdown, but knows nothing about the change under review. Revu puts those ideas in one extension, in the editor where the review happens. Credit to all three.
@@ -55,7 +57,13 @@ A typical pass:
 1. In **Changes**, open each file. Modified and renamed files open as native diffs with the live file on the right, so you can edit and comment in place. Added files open as the file itself, and deleted files open read-only as they were on the parent; their tabs carry an `A` or `D` badge. Open File on a modified row shows the whole file without the diff.
 2. Comment with the `+` in the gutter. GitHub threads for the branch's own PR render inline, read-only, and you can quote one into a local comment.
 3. In **Checkpoint**, use Mark Safe on the commits you've read. Next time, the milestone button in **Changes** narrows the list to files changed since then.
-4. Run `Revu: Send Review to Anvil` to send the branch's unsent comments to the Anvil lead working on it (or Anvil's chief when no lead owns it), with five seconds to cancel; sent comments stay, marked "Sent to Anvil", and aren't sent again. With another agent, run `Revu: Copy All Comments as Markdown` and paste the result.
+4. Run `Revu: Send Review to Anvil` to send the branch's unsent comments to Anvil (see [Sending a review to Anvil](#sending-a-review-to-anvil)). With another agent, run `Revu: Copy All Comments as Markdown` and paste the result.
+
+### Sending a review to Anvil
+
+`Revu: Send Review to Anvil` hands the branch's unsent local comments, with their files and lines, to `anvil review submit`. Anvil finds the lead that wrote files in this worktree on this branch: if it's running, the comments reach it at its next step; if it isn't, or no open lead made the change, Anvil's chief gets them and decides what to do next. A notification says which ("sent 3 comments to the lead working on this branch" or "to Anvil's chief").
+
+You get five seconds to cancel before anything is sent. Sent comments stay, marked "Sent to Anvil", and the next send skips them. It needs a running Anvil host (`anvil --chief`), and when the editor's `PATH` doesn't include `anvil`, point `revu.anvilPath` at the binary. Anvil's macOS app opens a lead's finished work in Revu with `D` on its review card (VS Code only for now).
 
 ### Opening a review from the terminal
 
@@ -113,7 +121,7 @@ Commits and checkouts in this worktree refresh the views straight away. Anything
 
 Revu never writes to GitHub: no replies, no review submission, no pushes. A guard test fails the suite if a write path appears in the source. Local comments are drafts for an agent conversation, and it should be impossible to publish one by accident.
 
-It changes your local repo only when you ask: Pull Default Branch fetches and fast-forwards the root worktree, Merge Parent merges (fetching first when the parent is a remote branch), Switch runs `git switch` or `wtp add`, Compare With… writes git config, and checkpoints are refs.
+It changes your local repo only when you ask: Pull Default Branch fetches and fast-forwards the root worktree, Merge Parent merges (fetching first when the parent is a remote branch), Switch runs `git switch` or `wtp add`, Compare With… writes git config, checkpoints are refs, and Send Review to Anvil runs `anvil review submit`.
 
 ## Commands
 
