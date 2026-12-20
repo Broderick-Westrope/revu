@@ -207,6 +207,39 @@ suite('changes tree provider', () => {
     assert.strictEqual(captured.message, `No changes since ${first.slice(0, 7)}.`);
   });
 
+  test('a focus head that is not HEAD names the base and head commits', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const first = await commitFile(repo, 'first.txt');
+    const head = await commitFile(repo, 'lead.txt');
+    await commitFile(repo, 'other.txt');
+    const { state, provider, captured } = await setup(repo);
+
+    await state.setFocusBase(first, head);
+    await provider.getChildren();
+
+    assert.strictEqual(
+      captured.description,
+      `on main · ${first.slice(0, 7)}..${head.slice(0, 7)}`
+    );
+  });
+
+  test('a focus head with nothing since the base says so', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const first = await commitFile(repo, 'first.txt');
+    await commitFile(repo, 'other.txt');
+    const { provider, state, captured } = await setup(repo);
+
+    await state.setFocusBase(first, first);
+
+    assert.deepStrictEqual(await provider.getChildren(), []);
+    assert.strictEqual(
+      captured.message,
+      `No changes between ${first.slice(0, 7)} and ${first.slice(0, 7)}.`
+    );
+  });
+
   test('a conflicted file row shows conflict as its description', async () => {
     const repo = await makeStack();
     await git(repo, ['config', 'rerere.enabled', 'false']);

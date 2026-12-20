@@ -136,7 +136,9 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
       return [];
     }
     let description = current.onTrunk ? `on ${current.parent}` : parentDescription(current);
-    if (snapshot.focusBase) {
+    if (snapshot.focusBase && snapshot.focusHead) {
+      description += ` · ${snapshot.focusBase.slice(0, 7)}..${snapshot.focusHead.slice(0, 7)}`;
+    } else if (snapshot.focusBase) {
       description += ` · since ${snapshot.focusBase.slice(0, 7)}`;
     } else if (snapshot.checkpointMode) {
       description += ' · since checkpoint';
@@ -156,7 +158,10 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
     this.decorations?.setFiles(files, this.state.repoRoot, snapshot.base, snapshot.focusHead);
     if (files.length === 0) {
       let message = `No changes against ${current.parent}.`;
-      if (snapshot.focusBase) {
+      if (snapshot.focusBase && snapshot.focusHead) {
+        const base = snapshot.focusBase.slice(0, 7);
+        message = `No changes between ${base} and ${snapshot.focusHead.slice(0, 7)}.`;
+      } else if (snapshot.focusBase) {
         message = `No changes since ${snapshot.focusBase.slice(0, 7)}.`;
       } else if (snapshot.checkpointMode) {
         message = 'No changes since the checkpoint.';
