@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { ReviewState } from './reviewState';
 
+const COMMIT_SHA = /^[0-9a-f]{4,64}$/i;
+
 export type FocusRequest = {
   path?: string;
   mode?: 'checkpoint' | 'all';
@@ -24,10 +26,10 @@ export function parseFocusUri(uri: vscode.Uri): FocusRequest | undefined {
     request.mode = mode;
   }
   const base = params.get('base');
-  if (base && /^[0-9a-f]{4,64}$/i.test(base)) {
+  if (base && COMMIT_SHA.test(base)) {
     request.base = base;
     const head = params.get('head');
-    if (head && /^[0-9a-f]{4,64}$/i.test(head)) {
+    if (head && COMMIT_SHA.test(head)) {
       request.head = head;
     }
   }
