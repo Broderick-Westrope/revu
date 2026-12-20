@@ -57,11 +57,15 @@ export function registerUriHandler(
           return;
         }
         await vscode.commands.executeCommand('revu.changesView.focus');
-        if (!request.mode) {
+        const state = await stateReady;
+        if (!state) {
           return;
         }
-        const state = await stateReady;
-        await state?.setCheckpointMode(request.mode === 'checkpoint');
+
+        if (request.mode) {
+          await state.setCheckpointMode(request.mode === 'checkpoint');
+        }
+        await state.setFocusBase(request.base);
       },
     })
   );
