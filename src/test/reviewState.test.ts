@@ -246,6 +246,34 @@ suite('review state focus base', () => {
     assert.strictEqual(state.snapshot?.focusHead, undefined);
   });
 
+  test('a checkpoint toggle made while a focus link resolves wins', async () => {
+    const { repo, first } = await makeTrunk();
+    const head = (await git(repo, ['rev-parse', 'HEAD~1'])).trim();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+
+    const focusing = state.setFocusBase(first, head);
+    const toggling = state.setCheckpointMode(true);
+    await Promise.all([focusing, toggling]);
+
+    assert.strictEqual(state.snapshot?.checkpointMode, true);
+    assert.strictEqual(state.snapshot?.focusBase, undefined);
+    assert.strictEqual(state.snapshot?.focusHead, undefined);
+  });
+
+  test('a newer focus link wins over an older one still resolving', async () => {
+    const { repo, first } = await makeTrunk();
+    const head = (await git(repo, ['rev-parse', 'HEAD~1'])).trim();
+    const newer = (await git(repo, ['rev-parse', 'HEAD~2'])).trim();
+    const state = new ReviewState(repo, async () => ({ prs: [] }));
+
+    const older = state.setFocusBase(first, head);
+    const latest = state.setFocusBase(newer);
+    await Promise.all([older, latest]);
+
+    assert.strictEqual(state.snapshot?.focusBase, newer);
+    assert.strictEqual(state.snapshot?.focusHead, undefined);
+  });
+
   test('a focus base writes no refs', async () => {
     const { repo, first } = await makeTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));

@@ -33,6 +33,7 @@ export class ReviewState {
   private lastFingerprint: string | undefined;
   private lastError: string | undefined;
   private generation = 0;
+  private focusRequest = 0;
   private lastBranch: string | undefined;
   private externalFetch: { branch: string | undefined; promise: Promise<StackExternal> } | undefined;
   private hasPrData = false;
@@ -49,24 +50,34 @@ export class ReviewState {
   }
 
   async setCheckpointMode(on: boolean): Promise<void> {
+    this.focusRequest++;
     this.checkpointMode = on;
     this.focusBase = undefined;
     await this.refresh();
   }
 
   async setFocusBase(sha: string | undefined, head?: string): Promise<void> {
+    const request = ++this.focusRequest;
     if (sha === undefined) {
       this.focusBase = undefined;
-    } else {
-      this.focusBase = {
-        requested: sha,
-        sha: await resolveRef(this.repoRoot, sha),
-        branch: await checkedOutBranch(this.repoRoot),
-      };
-      if (head !== undefined) {
-        this.focusBase.head = { requested: head, sha: await resolveRef(this.repoRoot, head) };
-      }
+      await this.refresh();
+      return;
     }
+
+    const [baseSha, headSha, branch] = await Promise.all([
+      resolveRef(this.repoRoot, sha),
+      head === undefined ? undefined : resolveRef(this.repoRoot, head),
+      checkedOutBranch(this.repoRoot),
+    ]);
+    if (request !== this.focusRequest) {
+      return;
+    }
+
+    let focusHead: FocusRef | undefined;
+    if (head !== undefined) {
+      focusHead = { requested: head, sha: headSha };
+    }
+    this.focusBase = { requested: sha, sha: baseSha, head: focusHead, branch };
     await this.refresh();
   }
 
