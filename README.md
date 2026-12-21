@@ -61,7 +61,7 @@ A typical pass:
 
 ### Sending a review to Anvil
 
-`Revu: Send Review to Anvil` hands the branch's unsent local comments, with their files and lines, to `anvil review submit`. Anvil finds the lead that wrote files in this worktree on this branch: if it's running, the comments reach it at its next step; if it isn't, or no open lead made the change, Anvil's chief gets them and decides what to do next. A notification says which ("sent 3 comments to the lead working on this branch" or "to Anvil's chief").
+`Revu: Send Review to Anvil` hands the branch's unsent local comments, with their files and lines, to `anvil review submit`. Anvil finds the lead that wrote files or made commits in this worktree on this branch: if it's running, the comments reach it at its next step; if it isn't, or no open lead made the change, Anvil's chief gets them and decides what to do next. A notification says which ("sent 3 comments to the lead working on this branch" or "to Anvil's chief").
 
 You get five seconds to cancel before anything is sent. Sent comments stay, marked "Sent to Anvil", and the next send skips them. It needs a running Anvil host (`anvil --chief`), and when the editor's `PATH` doesn't include `anvil`, point `revu.anvilPath` at the binary. Anvil's macOS app opens a lead's finished work in Revu with `D` on its review card (VS Code only for now).
 
