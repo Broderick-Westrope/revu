@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { ReviewState } from './reviewState';
 
-const COMMIT_SHA = /^[0-9a-f]{4,64}$/i;
+const COMMIT_SHA = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 
 export type FocusRequest = {
   path?: string;
