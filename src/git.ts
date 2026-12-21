@@ -260,7 +260,7 @@ export async function aheadBehind(
   return { ahead, behind };
 }
 
-export function shortSha(sha: string): string {
+export function abbrev7(sha: string): string {
   return sha.slice(0, 7);
 }
 
