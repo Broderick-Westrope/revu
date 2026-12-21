@@ -2,9 +2,13 @@ import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { ReviewState } from './reviewState';
 
+const COMMIT_SHA = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
+
 export type FocusRequest = {
   path?: string;
   mode?: 'checkpoint' | 'all';
+  base?: string;
+  head?: string;
 };
 
 export function parseFocusUri(uri: vscode.Uri): FocusRequest | undefined {
@@ -20,6 +24,14 @@ export function parseFocusUri(uri: vscode.Uri): FocusRequest | undefined {
   const mode = params.get('mode');
   if (mode === 'checkpoint' || mode === 'all') {
     request.mode = mode;
+  }
+  const base = params.get('base');
+  if (base && COMMIT_SHA.test(base)) {
+    request.base = base;
+    const head = params.get('head');
+    if (head && COMMIT_SHA.test(head)) {
+      request.head = head;
+    }
   }
   return request;
 }
@@ -52,11 +64,16 @@ export function registerUriHandler(
           return;
         }
         await vscode.commands.executeCommand('revu.changesView.focus');
-        if (!request.mode) {
+        const state = await stateReady;
+        if (!state) {
           return;
         }
-        const state = await stateReady;
-        await state?.setCheckpointMode(request.mode === 'checkpoint');
+
+        let checkpointMode: boolean | undefined;
+        if (request.mode) {
+          checkpointMode = request.mode === 'checkpoint';
+        }
+        await state.setFocus({ base: request.base, head: request.head, checkpointMode });
       },
     })
   );

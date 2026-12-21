@@ -7,7 +7,7 @@ import { markSafe } from '../checkpoint';
 import { ChangesNode, ChangesTreeProvider } from '../changesTree';
 import * as vscode from 'vscode';
 import { changeDecorations } from '../changeDecorations';
-import { openChangedFile, showDiff } from '../commands/openDiff';
+import { openChangedFile, openChangedFileSource, showDiff } from '../commands/openDiff';
 import { GitUriQuery } from '../gitContentProvider';
 import { ReviewState } from '../reviewState';
 
@@ -182,6 +182,90 @@ suite('changes tree provider', () => {
     assert.strictEqual(captured.description, 'on main');
   });
 
+  test('a focus base on the trunk lists and names the changes since that commit', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const first = await commitFile(repo, 'first.txt');
+    await commitFile(repo, 'second.txt');
+    const { provider, state, captured } = await setup(repo);
+
+    await state.setFocus({ base: first });
+
+    assert.deepStrictEqual(await filePaths(provider), ['second.txt']);
+    assert.strictEqual(captured.description, `on main · since ${first.slice(0, 7)}`);
+  });
+
+  test('a focus base with nothing since it says so', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const first = await commitFile(repo, 'first.txt');
+    const { provider, state, captured } = await setup(repo);
+
+    await state.setFocus({ base: first });
+
+    assert.deepStrictEqual(await provider.getChildren(), []);
+    assert.strictEqual(captured.message, `No changes since ${first.slice(0, 7)}.`);
+  });
+
+  test('a focus base on a detached HEAD still lists and names the changes since that commit', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const first = await commitFile(repo, 'first.txt');
+    await commitFile(repo, 'second.txt');
+    await git(repo, ['checkout', '-q', '--detach']);
+    const { provider, state, captured } = await setup(repo);
+
+    await state.setFocus({ base: first });
+
+    assert.deepStrictEqual(await filePaths(provider), ['second.txt']);
+    assert.strictEqual(captured.description, `since ${first.slice(0, 7)}`);
+  });
+
+  test('a focus base that is not in the repo says so on a detached HEAD', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', '--detach']);
+    const { provider, state, captured } = await setup(repo);
+    const missing = 'f'.repeat(40);
+
+    await state.setFocus({ base: missing });
+
+    assert.deepStrictEqual(await provider.getChildren(), []);
+    assert.strictEqual(captured.message, `Commit ${missing} from the focus link isn't in this repo.`);
+  });
+
+  test('a focus head that is not HEAD names the base and head commits', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const first = await commitFile(repo, 'first.txt');
+    const head = await commitFile(repo, 'lead.txt');
+    await commitFile(repo, 'other.txt');
+    const { state, provider, captured } = await setup(repo);
+
+    await state.setFocus({ base: first, head });
+    await provider.getChildren();
+
+    assert.strictEqual(
+      captured.description,
+      `on main · ${first.slice(0, 7)}..${head.slice(0, 7)}`
+    );
+  });
+
+  test('a focus head with nothing since the base says so', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const first = await commitFile(repo, 'first.txt');
+    await commitFile(repo, 'other.txt');
+    const { provider, state, captured } = await setup(repo);
+
+    await state.setFocus({ base: first, head: first });
+
+    assert.deepStrictEqual(await provider.getChildren(), []);
+    assert.strictEqual(
+      captured.message,
+      `No changes between ${first.slice(0, 7)} and ${first.slice(0, 7)}.`
+    );
+  });
+
   test('a conflicted file row shows conflict as its description', async () => {
     const repo = await makeStack();
     await git(repo, ['config', 'rerere.enabled', 'false']);
@@ -268,6 +352,118 @@ suite('opening changed files', () => {
     await openChangedFile({ path: 'a.txt', status: 'M' }, { repoRoot: repo, baseRef: base });
 
     assert.ok(vscode.window.tabGroups.activeTabGroup.activeTab?.input instanceof vscode.TabInputTextDiff);
+  });
+
+  test('with a head ref a modified file diffs against the head version, not the working tree', async () => {
+    const repo = await makeStack();
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'at head\n');
+    await git(repo, ['commit', '-qam', 'change a.txt']);
+    const head = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'later\n');
+
+    await openChangedFile({ path: 'a.txt', status: 'M' }, { repoRoot: repo, baseRef: base, headRef: head });
+
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    assert.ok(input instanceof vscode.TabInputTextDiff);
+    assert.strictEqual((JSON.parse(input.original.query) as GitUriQuery).ref, base);
+    assert.strictEqual((JSON.parse(input.modified.query) as GitUriQuery).ref, head);
+    const modified = await vscode.workspace.openTextDocument(input.modified);
+    assert.strictEqual(modified.getText(), 'at head\n');
+  });
+
+  test('with a head ref at HEAD a clean modified file diffs against the working file, so it takes comments', async () => {
+    const repo = await makeStack();
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'at head\n');
+    await git(repo, ['commit', '-qam', 'change a.txt']);
+    const head = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+
+    await openChangedFile({ path: 'a.txt', status: 'M' }, { repoRoot: repo, baseRef: base, headRef: head });
+
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    assert.ok(input instanceof vscode.TabInputTextDiff);
+    assert.strictEqual(input.modified.scheme, 'file');
+    assert.strictEqual(input.modified.fsPath, vscode.Uri.file(path.join(repo, 'a.txt')).fsPath);
+  });
+
+  test('with a head ref an added file opens as it was at head with an A badge', async () => {
+    const repo = await makeStack();
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    const head = await commitFile(repo, 'added.txt');
+    await git(repo, ['rm', '-q', 'added.txt']);
+    const added = { path: 'added.txt', status: 'A' as const };
+
+    await openChangedFile(added, { repoRoot: repo, baseRef: base, headRef: head });
+
+    const editor = vscode.window.activeTextEditor;
+    assert.ok(editor);
+    assert.strictEqual(editor.document.getText(), 'added.txt\n');
+    assert.strictEqual((JSON.parse(editor.document.uri.query) as GitUriQuery).ref, head);
+    const decorations = changeDecorations([added], repo, base, head);
+    assert.strictEqual(decorations.get(editor.document.uri.toString())?.badge, 'A');
+    const row = vscode.Uri.file(path.join(repo, 'added.txt'));
+    assert.strictEqual(decorations.get(row.toString())?.badge, 'A');
+  });
+
+  test('with a head ref at HEAD a clean added file opens as the working file, so it takes comments', async () => {
+    const repo = await makeStack();
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    const head = await commitFile(repo, 'added.txt');
+    const added = { path: 'added.txt', status: 'A' as const };
+
+    await openChangedFile(added, { repoRoot: repo, baseRef: base, headRef: head });
+
+    const editor = vscode.window.activeTextEditor;
+    assert.ok(editor);
+    assert.strictEqual(editor.document.uri.scheme, 'file');
+    assert.strictEqual(editor.document.uri.fsPath, vscode.Uri.file(path.join(repo, 'added.txt')).fsPath);
+    const decoration = changeDecorations([added], repo, base, head).get(editor.document.uri.toString());
+    assert.strictEqual(decoration?.badge, 'A');
+  });
+
+  test('Open File opens the working file without a head ref', async () => {
+    const repo = await makeStack();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'changed\n');
+
+    await openChangedFileSource({ path: 'a.txt', status: 'M' }, { repoRoot: repo, baseRef: 'a' });
+
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    assert.ok(input instanceof vscode.TabInputText);
+    assert.strictEqual(input.uri.scheme, 'file');
+    assert.strictEqual(input.uri.fsPath, vscode.Uri.file(path.join(repo, 'a.txt')).fsPath);
+  });
+
+  test('Open File with a head ref opens the head version, like the diff', async () => {
+    const repo = await makeStack();
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'at head\n');
+    await git(repo, ['commit', '-qam', 'change a.txt']);
+    const head = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'later\n');
+    await git(repo, ['commit', '-qam', 'change a.txt again']);
+
+    await openChangedFileSource({ path: 'a.txt', status: 'M' }, { repoRoot: repo, baseRef: base, headRef: head });
+
+    const editor = vscode.window.activeTextEditor;
+    assert.ok(editor);
+    assert.strictEqual(editor.document.getText(), 'at head\n');
+    assert.strictEqual((JSON.parse(editor.document.uri.query) as GitUriQuery).ref, head);
+  });
+
+  test('a focus head reaches the file nodes of the Changes view', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', 'main']);
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    const head = await commitFile(repo, 'lead.txt');
+    await commitFile(repo, 'other.txt');
+    const { provider, state } = await setup(repo);
+
+    await state.setFocus({ base, head });
+
+    const [node] = await provider.getChildren();
+    assert.strictEqual(node.kind, 'file');
+    assert.strictEqual(node.kind === 'file' ? node.headRef : undefined, head);
   });
 });
 

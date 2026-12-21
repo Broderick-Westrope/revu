@@ -61,7 +61,7 @@ A typical pass:
 
 ### Sending a review to Anvil
 
-`Revu: Send Review to Anvil` hands the branch's unsent local comments, with their files and lines, to `anvil review submit`. Anvil finds the lead that wrote files in this worktree on this branch: if it's running, the comments reach it at its next step; if it isn't, or no open lead made the change, Anvil's chief gets them and decides what to do next. A notification says which ("sent 3 comments to the lead working on this branch" or "to Anvil's chief").
+`Revu: Send Review to Anvil` hands the branch's unsent local comments, with their files and lines, to `anvil review submit`. Anvil finds the lead that wrote files or made commits in this worktree on this branch: if it's running, the comments reach it at its next step; if it isn't, or no open lead made the change, Anvil's chief gets them and decides what to do next. A notification says which ("sent 3 comments to the lead working on this branch" or "to Anvil's chief").
 
 You get five seconds to cancel before anything is sent. Sent comments stay, marked "Sent to Anvil", and the next send skips them. It needs a running Anvil host (`anvil --chief`), and when the editor's `PATH` doesn't include `anvil`, point `revu.anvilPath` at the binary. Anvil's macOS app opens a lead's finished work in Revu with `D` on its review card (VS Code only for now).
 
@@ -75,7 +75,7 @@ revu open feat/port                # a branch's worktree, created with wtp if it
 revu open ../other-worktree --since-checkpoint
 ```
 
-`--since-checkpoint` and `--all` set the Changes view's checkpoint mode. It runs `code`, so `code` must be VS Code's CLI. Under the hood it opens `vscode://broderick-westrope.revu/focus?path=<worktree>&mode=<checkpoint|all>`, which only the window showing that worktree acts on.
+`--since-checkpoint` and `--all` set the Changes view's checkpoint mode. It runs `code`, so `code` must be VS Code's CLI. Under the hood it opens `vscode://broderick-westrope.revu/focus?path=<worktree>&mode=<checkpoint|all>`, which only the window showing that worktree acts on. Adding `base=<sha>`, a full commit hash, shows the changes since that commit without touching the saved checkpoint, until the next focus link, a checkpoint toggle or a change of checked-out branch. Adding `head=<sha>` as well shows only the commits from `base` to `head`, comparing against `head`'s version of each file, unless `head` is the checked-out commit of a branch other than the trunk, where the working tree's changes show too. That version of a modified or added file is read-only, without inline comments, unless `head` is the checked-out commit and the file has no uncommitted changes, in which case the working file opens.
 
 Suggested shortcuts, as a starting point for `keybindings.json`:
 

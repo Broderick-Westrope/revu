@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { ChangeDecorationProvider } from './changeDecorations';
-import { ChangedFile } from './git';
+import { ChangedFile, abbrev7 } from './git';
 import { ReviewState } from './reviewState';
 import { BranchResolution, ParentSource } from './stack';
 
@@ -15,6 +15,7 @@ export interface ChangesFileNode {
   kind: 'file';
   file: ChangedFile;
   baseRef: string;
+  headRef?: string;
   repoRoot: string;
 }
 
@@ -59,7 +60,12 @@ export function parentDescription(resolution: BranchResolution): string {
   return text;
 }
 
-function buildTree(files: ChangedFile[], baseRef: string, repoRoot: string): ChangesNode[] {
+function buildTree(
+  files: ChangedFile[],
+  baseRef: string,
+  repoRoot: string,
+  headRef: string | undefined
+): ChangesNode[] {
   const root: ChangesFolderNode = { kind: 'folder', name: '', children: [] };
   for (const file of files) {
     const segments = file.path.split('/');
@@ -74,7 +80,7 @@ function buildTree(files: ChangedFile[], baseRef: string, repoRoot: string): Cha
       }
       folder = next;
     }
-    folder.children.push({ kind: 'file', file, baseRef, repoRoot });
+    folder.children.push({ kind: 'file', file, baseRef, headRef, repoRoot });
   }
   sortTree(root);
   return root.children;
@@ -123,17 +129,35 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
       return [];
     }
     const snapshot = this.state.snapshot;
-    const current = snapshot?.stack.current;
-    if (!snapshot || !current) {
-      this.setMessage?.(snapshot ? 'HEAD is detached. Check out a branch to review it.' : undefined);
+    if (!snapshot) {
+      this.setMessage?.(undefined);
       this.setDescription?.(undefined);
       return [];
     }
-    let description = current.onTrunk ? `on ${current.parent}` : parentDescription(current);
-    if (snapshot.checkpointMode) {
-      description += ' · since checkpoint';
+    const current = snapshot.stack.current;
+    if (!current && snapshot.unavailable) {
+      this.setMessage?.(snapshot.unavailable);
+      this.setDescription?.(undefined);
+      return [];
     }
-    this.setDescription?.(description);
+    if (!current && !snapshot.focusBase) {
+      this.setMessage?.('HEAD is detached. Check out a branch to review it.');
+      this.setDescription?.(undefined);
+      return [];
+    }
+
+    const description: string[] = [];
+    if (current) {
+      description.push(current.onTrunk ? `on ${current.parent}` : parentDescription(current));
+    }
+    if (snapshot.focusBase && snapshot.focusHead) {
+      description.push(`${abbrev7(snapshot.focusBase)}..${abbrev7(snapshot.focusHead)}`);
+    } else if (snapshot.focusBase) {
+      description.push(`since ${abbrev7(snapshot.focusBase)}`);
+    } else if (snapshot.checkpointMode) {
+      description.push('since checkpoint');
+    }
+    this.setDescription?.(description.join(' · '));
     this.setMessage?.(snapshot.unavailable);
     if (!snapshot.base) {
       return [];
@@ -145,13 +169,22 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
       this.setMessage?.(`Could not list changes: ${(err as Error).message}`);
       return [];
     }
-    this.decorations?.setFiles(files, this.state.repoRoot, snapshot.base);
+    this.decorations?.setFiles(files, this.state.repoRoot, snapshot.base, snapshot.focusHead);
     if (files.length === 0) {
-      this.setMessage?.(
-        snapshot.checkpointMode ? 'No changes since the checkpoint.' : `No changes against ${current.parent}.`
-      );
+      let message: string | undefined;
+      if (snapshot.focusBase && snapshot.focusHead) {
+        const base = abbrev7(snapshot.focusBase);
+        message = `No changes between ${base} and ${abbrev7(snapshot.focusHead)}.`;
+      } else if (snapshot.focusBase) {
+        message = `No changes since ${abbrev7(snapshot.focusBase)}.`;
+      } else if (snapshot.checkpointMode) {
+        message = 'No changes since the checkpoint.';
+      } else if (current) {
+        message = `No changes against ${current.parent}.`;
+      }
+      this.setMessage?.(message);
     }
-    return buildTree(files, snapshot.base, this.state.repoRoot);
+    return buildTree(files, snapshot.base, this.state.repoRoot, snapshot.focusHead);
   }
 
   getTreeItem(element: ChangesNode): vscode.TreeItem {

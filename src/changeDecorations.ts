@@ -14,19 +14,21 @@ export function deletedFileUri(repoRoot: string, baseRef: string, file: ChangedF
 export function changeDecorations(
   files: ChangedFile[],
   repoRoot: string,
-  baseRef: string
+  baseRef: string,
+  headRef?: string
 ): Map<string, vscode.FileDecoration> {
   const decorations = new Map<string, vscode.FileDecoration>();
   for (const file of files) {
     if (file.status === 'A') {
-      decorations.set(
-        addedFileUri(repoRoot, file).toString(),
-        new vscode.FileDecoration(
-          'A',
-          'Added on this branch',
-          new vscode.ThemeColor('gitDecoration.addedResourceForeground')
-        )
+      const added = new vscode.FileDecoration(
+        'A',
+        'Added on this branch',
+        new vscode.ThemeColor('gitDecoration.addedResourceForeground')
       );
+      decorations.set(addedFileUri(repoRoot, file).toString(), added);
+      if (headRef) {
+        decorations.set(makeGitUri(repoRoot, headRef, file.path).toString(), added);
+      }
     } else if (file.status === 'D') {
       decorations.set(
         deletedFileUri(repoRoot, baseRef, file).toString(),
@@ -47,9 +49,9 @@ export class ChangeDecorationProvider implements vscode.FileDecorationProvider {
 
   readonly onDidChangeFileDecorations: vscode.Event<vscode.Uri[]> = this.emitter.event;
 
-  setFiles(files: ChangedFile[], repoRoot: string, baseRef: string): void {
+  setFiles(files: ChangedFile[], repoRoot: string, baseRef: string, headRef?: string): void {
     const previous = this.decorations;
-    this.decorations = changeDecorations(files, repoRoot, baseRef);
+    this.decorations = changeDecorations(files, repoRoot, baseRef, headRef);
     const changed = new Set([...previous.keys(), ...this.decorations.keys()]);
     if (changed.size > 0) {
       this.emitter.fire([...changed].map((uri) => vscode.Uri.parse(uri)));

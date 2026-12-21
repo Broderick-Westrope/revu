@@ -173,8 +173,8 @@ export async function listCommits(
     if (!line.trim()) {
       continue;
     }
-    const [sha, shortSha, subject, author, date, parentsRaw] = line.split('\0');
-    commits.push({ sha, shortSha, subject, author, date, parents: parentsRaw ? parentsRaw.split(' ') : [] });
+    const [sha, abbrev, subject, author, date, parentsRaw] = line.split('\0');
+    commits.push({ sha, shortSha: abbrev, subject, author, date, parents: parentsRaw ? parentsRaw.split(' ') : [] });
   }
   return commits;
 }
@@ -258,6 +258,10 @@ export async function aheadBehind(
   const output = await git(cwd, ['rev-list', '--left-right', '--count', `${parentRef}...refs/heads/${branch}`]);
   const [behind, ahead] = output.trim().split(/\s+/).map(Number);
   return { ahead, behind };
+}
+
+export function abbrev7(sha: string): string {
+  return sha.slice(0, 7);
 }
 
 export function isInside(root: string, file: string): boolean {

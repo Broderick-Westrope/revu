@@ -2,7 +2,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { getCheckpointState } from './checkpoint';
-import { ChangedFile, changedFiles, checkedOutBranch, git } from './git';
+import {
+  ChangedFile,
+  changedFiles,
+  checkedOutBranch,
+  commitChangedFiles,
+  git,
+  resolveRef,
+} from './git';
 import { StackExternal } from './github/model';
 import { StackResult, resolveStack } from './stack';
 
@@ -10,17 +17,25 @@ export interface ReviewSnapshot {
   stack: StackResult;
   checkpointMode: boolean;
   base?: string;
+  focusBase?: string;
+  focusHead?: string;
   unavailable?: string;
 }
+
+type FocusRef = { requested: string; sha: string | undefined };
+
+type Focus = { base: FocusRef; head?: FocusRef; branch: string | undefined };
 
 export class ReviewState {
   private readonly emitter = new vscode.EventEmitter<void>();
   private external: StackExternal = { prs: [] };
   private checkpointMode = false;
+  private focus: Focus | undefined;
   private current: ReviewSnapshot | undefined;
   private lastFingerprint: string | undefined;
   private lastError: string | undefined;
   private generation = 0;
+  private focusRequest = 0;
   private lastBranch: string | undefined;
   private externalFetch: { branch: string | undefined; promise: Promise<StackExternal> } | undefined;
   private hasPrData = false;
@@ -37,7 +52,41 @@ export class ReviewState {
   }
 
   async setCheckpointMode(on: boolean): Promise<void> {
+    this.focusRequest++;
     this.checkpointMode = on;
+    this.focus = undefined;
+    await this.refresh();
+  }
+
+  async setFocus(options: {
+    base?: string;
+    head?: string;
+    checkpointMode?: boolean;
+  }): Promise<void> {
+    const { base, head, checkpointMode } = options;
+    const request = ++this.focusRequest;
+    let focus: Focus | undefined;
+    if (base !== undefined) {
+      const [baseSha, headSha, branch] = await Promise.all([
+        resolveRef(this.repoRoot, base),
+        head === undefined ? undefined : resolveRef(this.repoRoot, head),
+        checkedOutBranch(this.repoRoot),
+      ]);
+      if (request !== this.focusRequest) {
+        return;
+      }
+
+      let focusHead: FocusRef | undefined;
+      if (head !== undefined) {
+        focusHead = { requested: head, sha: headSha };
+      }
+      focus = { base: { requested: base, sha: baseSha }, head: focusHead, branch };
+    }
+
+    if (checkpointMode !== undefined) {
+      this.checkpointMode = checkpointMode;
+    }
+    this.focus = focus;
     await this.refresh();
   }
 
@@ -88,6 +137,9 @@ export class ReviewState {
     let branch: string | undefined;
     try {
       branch = await checkedOutBranch(this.repoRoot);
+      if (this.focus && this.focus.branch !== branch) {
+        this.focus = undefined;
+      }
       fingerprint = await this.fingerprint();
       const stack = await resolveStack(this.repoRoot, this.external);
       next = { stack, checkpointMode: this.checkpointMode, ...(await this.base(stack)) };
@@ -113,6 +165,12 @@ export class ReviewState {
   }
 
   async files(snapshot: ReviewSnapshot): Promise<ChangedFile[]> {
+    if (snapshot.focusBase && snapshot.focusHead) {
+      return commitChangedFiles(this.repoRoot, snapshot.focusHead, snapshot.focusBase);
+    }
+    if (snapshot.focusBase) {
+      return changedFiles(this.repoRoot, snapshot.focusBase, true);
+    }
     const diffBase = snapshot.stack.current?.diffBase;
     if (!snapshot.base || !diffBase) {
       return [];
@@ -164,7 +222,28 @@ export class ReviewState {
     this.emitter.dispose();
   }
 
-  private async base(stack: StackResult): Promise<{ base?: string; unavailable?: string }> {
+  private async base(
+    stack: StackResult
+  ): Promise<{ base?: string; focusBase?: string; focusHead?: string; unavailable?: string }> {
+    if (this.focus) {
+      const { base, head } = this.focus;
+      if (!base.sha) {
+        return { unavailable: `Commit ${base.requested} from the focus link isn't in this repo.` };
+      }
+      if (!head) {
+        return { base: base.sha, focusBase: base.sha };
+      }
+      if (!head.sha) {
+        return { unavailable: `Commit ${head.requested} from the focus link isn't in this repo.` };
+      }
+
+      const headSha = await resolveRef(this.repoRoot, 'HEAD');
+      const onFeatureBranch = stack.current !== undefined && !stack.current.onTrunk;
+      if (head.sha === headSha && onFeatureBranch) {
+        return { base: base.sha, focusBase: base.sha };
+      }
+      return { base: base.sha, focusBase: base.sha, focusHead: head.sha };
+    }
     const current = stack.current;
     if (!current) {
       return {};

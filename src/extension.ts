@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import * as path from 'path';
 import * as vscode from 'vscode';
 import { ChangesFileNode, registerChangesTree } from './changesTree';
 import { registerCheckpointTree } from './checkpointTree';
@@ -16,7 +15,7 @@ import {
   openCommitFileDiff,
   openWorkingTreeFileDiff,
 } from './commands/checkpointDiff';
-import { openChangedFile } from './commands/openDiff';
+import { openChangedFile, openChangedFileSource } from './commands/openDiff';
 import { openRepoCommand } from './commands/openRepo';
 import { switchWorktreeCommand } from './commands/switchWorktree';
 import {
@@ -120,13 +119,18 @@ export function activate(context: vscode.ExtensionContext): void {
       withState((state) => state.setCheckpointMode(false))
     ),
     vscode.commands.registerCommand('revu.openChangesFile', (node: ChangesFileNode) =>
-      openChangedFile(node.file, { repoRoot: node.repoRoot, baseRef: node.baseRef })
+      openChangedFile(node.file, {
+        repoRoot: node.repoRoot,
+        baseRef: node.baseRef,
+        headRef: node.headRef,
+      })
     ),
     vscode.commands.registerCommand('revu.openChangedFileSource', (node: ChangesFileNode) =>
-      vscode.commands.executeCommand(
-        'vscode.open',
-        vscode.Uri.file(path.join(node.repoRoot, node.file.path))
-      )
+      openChangedFileSource(node.file, {
+        repoRoot: node.repoRoot,
+        baseRef: node.baseRef,
+        headRef: node.headRef,
+      })
     ),
     vscode.commands.registerCommand('revu.markSafe', (node) =>
       markSafeCommand(node, refreshAfterCheckpointChange)
