@@ -7,7 +7,7 @@ import { markSafe } from '../checkpoint';
 import { ChangesNode, ChangesTreeProvider } from '../changesTree';
 import * as vscode from 'vscode';
 import { changeDecorations } from '../changeDecorations';
-import { openChangedFile, showDiff } from '../commands/openDiff';
+import { openChangedFile, openChangedFileSource, showDiff } from '../commands/openDiff';
 import { GitUriQuery } from '../gitContentProvider';
 import { ReviewState } from '../reviewState';
 
@@ -408,6 +408,35 @@ suite('opening changed files', () => {
     assert.strictEqual(editor.document.uri.fsPath, vscode.Uri.file(path.join(repo, 'added.txt')).fsPath);
     const decoration = changeDecorations([added], repo, base, head).get(editor.document.uri.toString());
     assert.strictEqual(decoration?.badge, 'A');
+  });
+
+  test('Open File opens the working file without a head ref', async () => {
+    const repo = await makeStack();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'changed\n');
+
+    await openChangedFileSource({ path: 'a.txt', status: 'M' }, { repoRoot: repo, baseRef: 'a' });
+
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    assert.ok(input instanceof vscode.TabInputText);
+    assert.strictEqual(input.uri.scheme, 'file');
+    assert.strictEqual(input.uri.fsPath, vscode.Uri.file(path.join(repo, 'a.txt')).fsPath);
+  });
+
+  test('Open File with a head ref opens the head version, like the diff', async () => {
+    const repo = await makeStack();
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'at head\n');
+    await git(repo, ['commit', '-qam', 'change a.txt']);
+    const head = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'later\n');
+    await git(repo, ['commit', '-qam', 'change a.txt again']);
+
+    await openChangedFileSource({ path: 'a.txt', status: 'M' }, { repoRoot: repo, baseRef: base, headRef: head });
+
+    const editor = vscode.window.activeTextEditor;
+    assert.ok(editor);
+    assert.strictEqual(editor.document.getText(), 'at head\n');
+    assert.strictEqual((JSON.parse(editor.document.uri.query) as GitUriQuery).ref, head);
   });
 
   test('a focus head reaches the file nodes of the Changes view', async () => {

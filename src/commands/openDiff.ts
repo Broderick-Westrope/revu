@@ -81,6 +81,15 @@ export async function showDiff(
   }
 }
 
+export async function openChangedFileSource(
+  changed: ChangedFile,
+  base: DiffBase,
+  options?: vscode.TextDocumentShowOptions
+): Promise<void> {
+  const uri = await headSideUri(base.repoRoot, base.headRef, changed.path);
+  await vscode.commands.executeCommand('vscode.open', uri, options);
+}
+
 export async function openChangedFile(
   changed: ChangedFile,
   base: DiffBase,
