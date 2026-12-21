@@ -3,10 +3,7 @@ import * as vscode from 'vscode';
 import { ChangedFile } from './git';
 import { makeGitUri } from './gitContentProvider';
 
-export function addedFileUri(repoRoot: string, file: ChangedFile, headRef?: string): vscode.Uri {
-  if (headRef) {
-    return makeGitUri(repoRoot, headRef, file.path);
-  }
+export function addedFileUri(repoRoot: string, file: ChangedFile): vscode.Uri {
   return vscode.Uri.file(path.join(repoRoot, file.path));
 }
 
@@ -23,14 +20,15 @@ export function changeDecorations(
   const decorations = new Map<string, vscode.FileDecoration>();
   for (const file of files) {
     if (file.status === 'A') {
-      decorations.set(
-        addedFileUri(repoRoot, file, headRef).toString(),
-        new vscode.FileDecoration(
-          'A',
-          'Added on this branch',
-          new vscode.ThemeColor('gitDecoration.addedResourceForeground')
-        )
+      const added = new vscode.FileDecoration(
+        'A',
+        'Added on this branch',
+        new vscode.ThemeColor('gitDecoration.addedResourceForeground')
       );
+      decorations.set(addedFileUri(repoRoot, file).toString(), added);
+      if (headRef) {
+        decorations.set(makeGitUri(repoRoot, headRef, file.path).toString(), added);
+      }
     } else if (file.status === 'D') {
       decorations.set(
         deletedFileUri(repoRoot, baseRef, file).toString(),

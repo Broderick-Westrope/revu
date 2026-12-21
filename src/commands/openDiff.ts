@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { addedFileUri, deletedFileUri } from '../changeDecorations';
+import { deletedFileUri } from '../changeDecorations';
 import { ChangedFile, git, resolveRef } from '../git';
 import { EMPTY_REF, makeGitUri } from '../gitContentProvider';
 
@@ -91,7 +91,7 @@ export async function openChangedFile(
     case 'U':
       await vscode.commands.executeCommand(
         'vscode.open',
-        addedFileUri(base.repoRoot, changed, base.headRef),
+        await headSideUri(base.repoRoot, base.headRef, changed.path),
         options
       );
       return;

@@ -388,6 +388,24 @@ suite('opening changed files', () => {
     assert.ok(editor);
     assert.strictEqual(editor.document.getText(), 'added.txt\n');
     assert.strictEqual((JSON.parse(editor.document.uri.query) as GitUriQuery).ref, head);
+    const decorations = changeDecorations([added], repo, base, head);
+    assert.strictEqual(decorations.get(editor.document.uri.toString())?.badge, 'A');
+    const row = vscode.Uri.file(path.join(repo, 'added.txt'));
+    assert.strictEqual(decorations.get(row.toString())?.badge, 'A');
+  });
+
+  test('with a head ref at HEAD a clean added file opens as the working file, so it takes comments', async () => {
+    const repo = await makeStack();
+    const base = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    const head = await commitFile(repo, 'added.txt');
+    const added = { path: 'added.txt', status: 'A' as const };
+
+    await openChangedFile(added, { repoRoot: repo, baseRef: base, headRef: head });
+
+    const editor = vscode.window.activeTextEditor;
+    assert.ok(editor);
+    assert.strictEqual(editor.document.uri.scheme, 'file');
+    assert.strictEqual(editor.document.uri.fsPath, vscode.Uri.file(path.join(repo, 'added.txt')).fsPath);
     const decoration = changeDecorations([added], repo, base, head).get(editor.document.uri.toString());
     assert.strictEqual(decoration?.badge, 'A');
   });
