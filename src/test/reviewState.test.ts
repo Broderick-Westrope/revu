@@ -189,7 +189,7 @@ suite('review state focus base', () => {
     const state = new ReviewState(repo, async () => ({ prs: [] }));
     await state.refresh();
 
-    await state.setFocusBase(first.slice(0, 7));
+    await state.setFocus({ base: first.slice(0, 7) });
 
     assert.strictEqual(state.snapshot?.stack.current?.onTrunk, true);
     assert.strictEqual(state.snapshot?.base, first);
@@ -201,7 +201,7 @@ suite('review state focus base', () => {
     const { repo } = await makeTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
 
-    await state.setFocusBase('deadbeef');
+    await state.setFocus({ base: 'deadbeef' });
 
     assert.strictEqual(state.snapshot?.base, undefined);
     assert.strictEqual(
@@ -213,7 +213,7 @@ suite('review state focus base', () => {
   test('toggling checkpoint mode clears the focus base', async () => {
     const { repo, first } = await makeTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
-    await state.setFocusBase(first);
+    await state.setFocus({ base: first });
 
     await state.setCheckpointMode(true);
 
@@ -221,12 +221,12 @@ suite('review state focus base', () => {
     assert.notStrictEqual(state.snapshot?.base, first);
   });
 
-  test('an undefined focus base clears an earlier one', async () => {
+  test('a focus without a base clears an earlier one', async () => {
     const { repo, first } = await makeTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
-    await state.setFocusBase(first);
+    await state.setFocus({ base: first });
 
-    await state.setFocusBase(undefined);
+    await state.setFocus({});
 
     assert.strictEqual(state.snapshot?.focusBase, undefined);
   });
@@ -235,7 +235,7 @@ suite('review state focus base', () => {
     const { repo, first } = await makeTrunk();
     const head = (await git(repo, ['rev-parse', 'HEAD~1'])).trim();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
-    await state.setFocusBase(first, head);
+    await state.setFocus({ base: first, head });
 
     await git(repo, ['checkout', '-q', '-b', 'feat']);
     await state.refresh();
@@ -251,7 +251,7 @@ suite('review state focus base', () => {
     const head = (await git(repo, ['rev-parse', 'HEAD~1'])).trim();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
 
-    const focusing = state.setFocusBase(first, head);
+    const focusing = state.setFocus({ base: first, head });
     const toggling = state.setCheckpointMode(true);
     await Promise.all([focusing, toggling]);
 
@@ -266,8 +266,8 @@ suite('review state focus base', () => {
     const newer = (await git(repo, ['rev-parse', 'HEAD~2'])).trim();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
 
-    const older = state.setFocusBase(first, head);
-    const latest = state.setFocusBase(newer);
+    const older = state.setFocus({ base: first, head });
+    const latest = state.setFocus({ base: newer });
     await Promise.all([older, latest]);
 
     assert.strictEqual(state.snapshot?.focusBase, newer);
@@ -281,7 +281,7 @@ suite('review state focus base', () => {
     let fired = 0;
     state.onDidChange(() => fired++);
 
-    await state.setFocusBase(first, undefined, true);
+    await state.setFocus({ base: first, checkpointMode: true });
 
     assert.strictEqual(state.snapshot?.checkpointMode, true);
     assert.strictEqual(state.snapshot?.focusBase, first);
@@ -291,9 +291,9 @@ suite('review state focus base', () => {
   test('a focus link with a mode and no base applies the mode and clears the focus', async () => {
     const { repo, first } = await makeTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
-    await state.setFocusBase(first);
+    await state.setFocus({ base: first });
 
-    await state.setFocusBase(undefined, undefined, true);
+    await state.setFocus({ checkpointMode: true });
 
     assert.strictEqual(state.snapshot?.checkpointMode, true);
     assert.strictEqual(state.snapshot?.focusBase, undefined);
@@ -303,9 +303,9 @@ suite('review state focus base', () => {
     const { repo, first } = await makeTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
 
-    await state.setFocusBase(first);
+    await state.setFocus({ base: first });
     await state.setCheckpointMode(true);
-    await state.setFocusBase(first);
+    await state.setFocus({ base: first });
 
     assert.strictEqual(await git(repo, ['for-each-ref', 'refs/revu']), '');
   });
@@ -329,7 +329,7 @@ suite('review state focus head', () => {
     const { repo, a, b } = await makeSharedTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
 
-    await state.setFocusBase(a, b.slice(0, 7));
+    await state.setFocus({ base: a, head: b.slice(0, 7) });
 
     assert.strictEqual(state.snapshot?.focusBase, a);
     assert.strictEqual(state.snapshot?.focusHead, b);
@@ -340,7 +340,7 @@ suite('review state focus head', () => {
     const { repo, a, c } = await makeSharedTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
 
-    await state.setFocusBase(a, c);
+    await state.setFocus({ base: a, head: c });
 
     assert.strictEqual(state.snapshot?.focusHead, c);
     assert.deepStrictEqual(await filePaths(state), ['lead.txt', 'other.txt']);
@@ -353,7 +353,7 @@ suite('review state focus head', () => {
     fs.writeFileSync(path.join(repo, 'a.txt'), 'uncommitted\n');
     const state = new ReviewState(repo, async () => ({ prs: [] }));
 
-    await state.setFocusBase(a, d);
+    await state.setFocus({ base: a, head: d });
 
     assert.strictEqual(state.snapshot?.focusHead, undefined);
     assert.deepStrictEqual(await filePaths(state), ['a.txt', 'feat.txt', 'lead.txt', 'other.txt']);
@@ -363,7 +363,7 @@ suite('review state focus head', () => {
     const { repo, a } = await makeSharedTrunk();
     const state = new ReviewState(repo, async () => ({ prs: [] }));
 
-    await state.setFocusBase(a, 'deadbeef');
+    await state.setFocus({ base: a, head: 'deadbeef' });
 
     assert.strictEqual(state.snapshot?.base, undefined);
     assert.strictEqual(

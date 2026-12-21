@@ -189,7 +189,7 @@ suite('changes tree provider', () => {
     await commitFile(repo, 'second.txt');
     const { provider, state, captured } = await setup(repo);
 
-    await state.setFocusBase(first);
+    await state.setFocus({ base: first });
 
     assert.deepStrictEqual(await filePaths(provider), ['second.txt']);
     assert.strictEqual(captured.description, `on main · since ${first.slice(0, 7)}`);
@@ -201,7 +201,7 @@ suite('changes tree provider', () => {
     const first = await commitFile(repo, 'first.txt');
     const { provider, state, captured } = await setup(repo);
 
-    await state.setFocusBase(first);
+    await state.setFocus({ base: first });
 
     assert.deepStrictEqual(await provider.getChildren(), []);
     assert.strictEqual(captured.message, `No changes since ${first.slice(0, 7)}.`);
@@ -215,7 +215,7 @@ suite('changes tree provider', () => {
     await git(repo, ['checkout', '-q', '--detach']);
     const { provider, state, captured } = await setup(repo);
 
-    await state.setFocusBase(first);
+    await state.setFocus({ base: first });
 
     assert.deepStrictEqual(await filePaths(provider), ['second.txt']);
     assert.strictEqual(captured.description, `since ${first.slice(0, 7)}`);
@@ -229,7 +229,7 @@ suite('changes tree provider', () => {
     await commitFile(repo, 'other.txt');
     const { state, provider, captured } = await setup(repo);
 
-    await state.setFocusBase(first, head);
+    await state.setFocus({ base: first, head });
     await provider.getChildren();
 
     assert.strictEqual(
@@ -245,7 +245,7 @@ suite('changes tree provider', () => {
     await commitFile(repo, 'other.txt');
     const { provider, state, captured } = await setup(repo);
 
-    await state.setFocusBase(first, first);
+    await state.setFocus({ base: first, head: first });
 
     assert.deepStrictEqual(await provider.getChildren(), []);
     assert.strictEqual(
@@ -418,7 +418,7 @@ suite('opening changed files', () => {
     await commitFile(repo, 'other.txt');
     const { provider, state } = await setup(repo);
 
-    await state.setFocusBase(base, head);
+    await state.setFocus({ base, head });
 
     const [node] = await provider.getChildren();
     assert.strictEqual(node.kind, 'file');

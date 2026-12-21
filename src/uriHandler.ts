@@ -73,7 +73,7 @@ export function registerUriHandler(
         if (request.mode) {
           checkpointMode = request.mode === 'checkpoint';
         }
-        await state.setFocusBase(request.base, request.head, checkpointMode);
+        await state.setFocus({ base: request.base, head: request.head, checkpointMode });
       },
     })
   );

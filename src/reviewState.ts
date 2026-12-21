@@ -58,16 +58,17 @@ export class ReviewState {
     await this.refresh();
   }
 
-  async setFocusBase(
-    sha: string | undefined,
-    head?: string,
-    checkpointMode?: boolean
-  ): Promise<void> {
+  async setFocus(options: {
+    base?: string;
+    head?: string;
+    checkpointMode?: boolean;
+  }): Promise<void> {
+    const { base, head, checkpointMode } = options;
     const request = ++this.focusRequest;
     let focus: Focus | undefined;
-    if (sha !== undefined) {
+    if (base !== undefined) {
       const [baseSha, headSha, branch] = await Promise.all([
-        resolveRef(this.repoRoot, sha),
+        resolveRef(this.repoRoot, base),
         head === undefined ? undefined : resolveRef(this.repoRoot, head),
         checkedOutBranch(this.repoRoot),
       ]);
@@ -79,7 +80,7 @@ export class ReviewState {
       if (head !== undefined) {
         focusHead = { requested: head, sha: headSha };
       }
-      focus = { base: { requested: sha, sha: baseSha }, head: focusHead, branch };
+      focus = { base: { requested: base, sha: baseSha }, head: focusHead, branch };
     }
 
     if (checkpointMode !== undefined) {
