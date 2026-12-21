@@ -135,6 +135,11 @@ export class ChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
       return [];
     }
     const current = snapshot.stack.current;
+    if (!current && snapshot.unavailable) {
+      this.setMessage?.(snapshot.unavailable);
+      this.setDescription?.(undefined);
+      return [];
+    }
     if (!current && !snapshot.focusBase) {
       this.setMessage?.('HEAD is detached. Check out a branch to review it.');
       this.setDescription?.(undefined);

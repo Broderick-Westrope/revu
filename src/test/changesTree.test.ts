@@ -221,6 +221,18 @@ suite('changes tree provider', () => {
     assert.strictEqual(captured.description, `since ${first.slice(0, 7)}`);
   });
 
+  test('a focus base that is not in the repo says so on a detached HEAD', async () => {
+    const repo = await makeStack();
+    await git(repo, ['checkout', '-q', '--detach']);
+    const { provider, state, captured } = await setup(repo);
+    const missing = 'f'.repeat(40);
+
+    await state.setFocus({ base: missing });
+
+    assert.deepStrictEqual(await provider.getChildren(), []);
+    assert.strictEqual(captured.message, `Commit ${missing} from the focus link isn't in this repo.`);
+  });
+
   test('a focus head that is not HEAD names the base and head commits', async () => {
     const repo = await makeStack();
     await git(repo, ['checkout', '-q', 'main']);
